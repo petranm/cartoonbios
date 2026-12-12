@@ -6,6 +6,12 @@ interface DailymotionVideo {
   description?: string;
   thumbnail_240_url?: string;
   duration?: number;
+  allow_embed?: boolean;
+  status?: string;
+  private?: boolean;
+  password_protected?: boolean;
+  geoblocking?: string[];
+  embed_url?: string;
 }
 
 interface DailymotionResponse {
@@ -29,6 +35,14 @@ const DAILYMOTION_QUERIES: Array<{ studio: StudioId; term: string }> = [
   { studio: 'disney', term: 'Goofy Pluto Chip Dale Silly Symphonies' },
 ];
 
+function isGeoblocked(geoblocking?: string[]): boolean {
+  if (!Array.isArray(geoblocking) || geoblocking.length === 0) return false;
+  // ['allow'] means worldwide allowed. Any 'deny' rule or country-restricted allowlist risks 403.
+  if (geoblocking[0] === 'deny') return true;
+  if (geoblocking[0] === 'allow' && geoblocking.length > 1) return true;
+  return false;
+}
+
 export async function fetchDailymotionCartoons(): Promise<{
   items: RawCartoonEntry[];
   errors: string[];
@@ -41,7 +55,7 @@ export async function fetchDailymotionCartoons(): Promise<{
       try {
         const url = `https://api.dailymotion.com/videos?search=${encodeURIComponent(
           term
-        )}&fields=id,title,description,thumbnail_240_url,duration&limit=30`;
+        )}&fields=id,title,description,thumbnail_240_url,duration,allow_embed,status,private,password_protected,geoblocking,embed_url&flags=no_live&limit=30`;
 
         const response = await fetch(url, {
           signal: AbortSignal.timeout(15000),
@@ -56,6 +70,12 @@ export async function fetchDailymotionCartoons(): Promise<{
 
         for (const video of list) {
           if (!video.id || !video.title) continue;
+          // Exclude videos that cannot be embedded publicly without 403 Forbidden
+          if (video.allow_embed === false) continue;
+          if (video.private === true || video.password_protected === true) continue;
+          if (video.status && video.status !== 'published') continue;
+          if (isGeoblocked(video.geoblocking)) continue;
+
           // Filter out ultra-short clips or multi-hour streams
           if (
             typeof video.duration === 'number' &&
@@ -65,9 +85,12 @@ export async function fetchDailymotionCartoons(): Promise<{
           }
 
           const thumbnailUrl = video.thumbnail_240_url || '';
-          const embedUrl = `https://www.dailymotion.com/embed/video/${encodeURIComponent(
-            video.id
-          )}?autoplay=1`;
+          const embedUrl =
+            video.embed_url && video.embed_url.startsWith('https://')
+              ? video.embed_url
+              : `https://geo.dailymotion.com/player.html?video=${encodeURIComponent(
+                  video.id
+                )}`;
 
           items.push({
             title: video.title,

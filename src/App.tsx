@@ -472,6 +472,47 @@ export default function App() {
     setActiveSource(null);
   }, []);
 
+  const handleSourceUnavailable = useCallback(
+    (cartoonId: string, failedSource: CartoonSource) => {
+      const current = cartoonsRef.current;
+      let fallbackSource: CartoonSource | null = null;
+      let updatedCartoon: CartoonItem | null = null;
+
+      const updatedCatalog = current
+        .map((item) => {
+          if (item.id !== cartoonId) return item;
+          const remaining = item.sources.filter(
+            (s) =>
+              !(
+                s.platform === failedSource.platform &&
+                s.videoId === failedSource.videoId
+              )
+          );
+          if (remaining.length === 0) {
+            return null;
+          }
+          const nextItem: CartoonItem = { ...item, sources: remaining };
+          updatedCartoon = nextItem;
+          fallbackSource = getPreferredSource(nextItem);
+          return nextItem;
+        })
+        .filter((item): item is CartoonItem => item !== null);
+
+      setCartoons(updatedCatalog);
+      saveCatalog(updatedCatalog, lastUpdated || Date.now()).catch(() => {});
+
+      if (updatedCartoon && fallbackSource) {
+        setSelectedCartoon(updatedCartoon);
+        setActiveSource(fallbackSource);
+        setIsPlaying(true);
+      } else {
+        // No playable source left on this cartoon — jump straight to another playable one
+        handleNextCartoon();
+      }
+    },
+    [lastUpdated, handleNextCartoon]
+  );
+
   return (
     <>
       <CinemaHall
@@ -506,6 +547,7 @@ export default function App() {
             setActiveSource(source);
             setIsPlaying(true);
           }}
+          onSourceUnavailable={handleSourceUnavailable}
           onNextCartoon={handleNextCartoon}
           onOpenCatalog={() => {
             setDrawerTab('catalog');

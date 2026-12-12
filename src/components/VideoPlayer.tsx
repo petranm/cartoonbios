@@ -60,10 +60,23 @@ interface VideoPlayerProps {
   catalogCount: number;
   onPlayStateChange: (playing: boolean) => void;
   onSwitchSource: (source: CartoonSource) => void;
+  onSourceUnavailable: (cartoonId: string, source: CartoonSource) => void;
   onNextCartoon: () => void;
   onOpenCatalog: () => void;
   onToggleFullscreen: () => void;
   onStop: () => void;
+}
+
+function getResolvedEmbedUrl(source: CartoonSource): string {
+  if (source.platform === 'dailymotion') {
+    if (source.embedUrl.startsWith('https://geo.dailymotion.com/')) {
+      return source.embedUrl;
+    }
+    return `https://geo.dailymotion.com/player.html?video=${encodeURIComponent(
+      source.videoId
+    )}`;
+  }
+  return source.embedUrl;
 }
 
 let ytApiLoadPromise: Promise<void> | null = null;
@@ -108,6 +121,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   catalogCount,
   onPlayStateChange,
   onSwitchSource,
+  onSourceUnavailable,
   onNextCartoon,
   onOpenCatalog,
   onToggleFullscreen,
@@ -118,6 +132,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const shouldAutoAdvance = isMarathonMode || Boolean(playlistPosition);
   const autoAdvanceRef = useRef(shouldAutoAdvance);
   const nextCartoonRef = useRef(onNextCartoon);
+  const sourceUnavailableRef = useRef(onSourceUnavailable);
 
   useEffect(() => {
     autoAdvanceRef.current = shouldAutoAdvance;
@@ -126,6 +141,58 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   useEffect(() => {
     nextCartoonRef.current = onNextCartoon;
   }, [onNextCartoon]);
+
+  useEffect(() => {
+    sourceUnavailableRef.current = onSourceUnavailable;
+  }, [onSourceUnavailable]);
+
+  // Verify Internet Archive item is not dark/restricted/private-only before/during playback
+  useEffect(() => {
+    if (!cartoon || !activeSource || activeSource.platform !== 'internet_archive') {
+      return;
+    }
+
+    let cancelled = false;
+    const currentCartoonId = cartoon.id;
+    const currentSource = activeSource;
+
+    fetch(
+      `https://archive.org/metadata/${encodeURIComponent(currentSource.videoId)}`,
+      { signal: AbortSignal.timeout(7000) }
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((meta) => {
+        if (cancelled || !meta) return;
+
+        const isDark = Boolean(meta.is_dark);
+        const isRestricted =
+          meta.metadata?.['access-restricted-item'] === 'true' ||
+          meta.metadata?.['access-restricted-item'] === true;
+
+        const files: Array<{ name?: string; private?: string | boolean }> =
+          Array.isArray(meta.files) ? meta.files : [];
+        const hasPublicVideo =
+          files.length === 0 ||
+          files.some(
+            (f) =>
+              typeof f.name === 'string' &&
+              /\.(mp4|ogv|webm|mkv|mov)$/i.test(f.name) &&
+              f.private !== 'true' &&
+              f.private !== true
+          );
+
+        if (isDark || isRestricted || !hasPublicVideo) {
+          sourceUnavailableRef.current(currentCartoonId, currentSource);
+        }
+      })
+      .catch(() => {
+        // Ignore transient network timeouts during metadata check
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [cartoon?.id, activeSource?.platform, activeSource?.videoId]);
 
   // YouTube IFrame Player API integration
   useEffect(() => {
@@ -194,6 +261,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               }
             }
           },
+          onError: () => {
+            if (!cancelled && cartoon && activeSource) {
+              sourceUnavailableRef.current(cartoon.id, activeSource);
+            }
+          },
         },
       });
     });
@@ -250,12 +322,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           ) : (
             <iframe
               key={`${activeSource.platform}-${activeSource.videoId}`}
-              src={activeSource.embedUrl}
+              src={getResolvedEmbedUrl(activeSource)}
               title={cartoon.title}
               className="w-full h-full border-0 bg-black"
-              allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+              allow="autoplay; fullscreen; picture-in-picture; encrypted-media; web-share"
               allowFullScreen
-              referrerPolicy="no-referrer"
+              referrerPolicy="strict-origin-when-cross-origin"
             />
           )
         ) : (
@@ -319,12 +391,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           ) : (
             <iframe
               key={`${activeSource.platform}-${activeSource.videoId}`}
-              src={activeSource.embedUrl}
+              src={getResolvedEmbedUrl(activeSource)}
               title={cartoon.title}
               className="w-full h-full border-0 bg-black"
-              allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+              allow="autoplay; fullscreen; picture-in-picture; encrypted-media; web-share"
               allowFullScreen
-              referrerPolicy="no-referrer"
+              referrerPolicy="strict-origin-when-cross-origin"
             />
           )
         ) : (
