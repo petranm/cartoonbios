@@ -12,23 +12,76 @@ interface ArchiveResponse {
   };
 }
 
-const STUDIO_QUERIES: Array<{ studio: StudioId; query: string }> = [
+const STUDIO_QUERIES: Array<{ studio: StudioId; query: string; rows: number }> = [
+  // Warner Bros. Animation: series & belangrijkste karakters
   {
     studio: 'warner',
+    rows: 70,
     query:
-      '("Looney Tunes" OR "Bugs Bunny" OR "Daffy Duck" OR "Merrie Melodies" OR "Animaniacs" OR "Pinky and the Brain" OR "Batman The Animated Series") AND mediatype:movies',
+      '(title:("Looney Tunes" OR "Merrie Melodies") OR subject:("Looney Tunes" OR "Merrie Melodies")) AND mediatype:movies NOT title:(Broadcast OR Commercials OR Longplay)',
+  },
+  {
+    studio: 'warner',
+    rows: 70,
+    query:
+      'title:("Bugs Bunny" OR "Daffy Duck" OR "Porky Pig" OR "Elmer Fudd" OR "Yosemite Sam") AND mediatype:movies NOT title:(Broadcast OR Commercials OR Longplay)',
+  },
+  {
+    studio: 'warner',
+    rows: 70,
+    query:
+      'title:("Tweety" OR "Sylvester" OR "Road Runner" OR "Wile E. Coyote" OR "Foghorn Leghorn" OR "Speedy Gonzales" OR "Marvin the Martian" OR "Tasmanian Devil" OR "Pepe Le Pew") AND mediatype:movies NOT title:(Broadcast OR Commercials OR Longplay)',
+  },
+  {
+    studio: 'warner',
+    rows: 50,
+    query:
+      'title:("Animaniacs" OR "Pinky and the Brain" OR "Tiny Toon" OR "Batman The Animated Series" OR "Freakazoid") AND mediatype:movies NOT title:(Broadcast OR Commercials OR Longplay)',
+  },
+
+  // Fleischer Studios: Betty Boop, Popeye, Superman, Color Classics & co
+  {
+    studio: 'fleischer',
+    rows: 70,
+    query:
+      '(title:("Betty Boop" OR "Koko the Clown" OR "Bimbo" OR "Out of the Inkwell" OR "Grampy") OR subject:("Betty Boop")) AND mediatype:movies',
   },
   {
     studio: 'fleischer',
+    rows: 70,
     query:
-      '("Betty Boop" OR "Popeye" OR "Fleischer" OR "Superman 1941") AND mediatype:movies',
+      '(title:("Popeye" OR "Olive Oyl" OR "Bluto" OR "Wimpy") OR subject:("Popeye")) AND mediatype:movies',
+  },
+  {
+    studio: 'fleischer',
+    rows: 70,
+    query:
+      '(title:(("Superman" AND ("1941" OR "1942" OR "1943" OR "Fleischer" OR "Mad Scientist" OR "Mechanical Monsters" OR "Billion Dollar" OR "Arctic Giant" OR "Bulleteers" OR "Magnetic Telescope" OR "Electric Earthquake" OR "Volcano" OR "Terror on the Midway" OR "Japoteurs" OR "Showdown" OR "Eleventh Hour" OR "Destruction" OR "Mummy Strikes" OR "Jungle Drums" OR "Underground World" OR "Secret Agent")) OR "Color Classics" OR "Screen Songs" OR "Gullivers Travels" OR "Hoppity Goes to Town") OR subject:("Fleischer Studios" OR "Max Fleischer")) AND mediatype:movies',
+  },
+
+  // Disney: Mickey, Donald, Goofy, Pluto, Chip & Dale, Silly Symphonies
+  {
+    studio: 'disney',
+    rows: 70,
+    query:
+      'title:("Mickey Mouse" OR "Minnie Mouse" OR "Steamboat Willie" OR "Oswald the Lucky Rabbit") AND mediatype:movies NOT title:(News OR Longplay OR Broadcast OR Commercials)',
   },
   {
     studio: 'disney',
+    rows: 70,
     query:
-      '("Mickey Mouse" OR "Donald Duck" OR "Silly Symphonies" OR "Goofy" OR "Walt Disney") AND mediatype:movies',
+      'title:("Donald Duck" OR "Daisy Duck" OR "Scrooge McDuck" OR "Huey Dewey") AND mediatype:movies NOT title:(News OR Longplay OR Broadcast OR Commercials)',
+  },
+  {
+    studio: 'disney',
+    rows: 70,
+    query:
+      '(title:("Silly Symphonies" OR "Silly Symphony" OR "Chip n Dale" OR "Chip and Dale" OR ("Goofy" AND ("Disney" OR "193" OR "194" OR "195")) OR ("Pluto" AND "Disney")) OR subject:("Silly Symphonies")) AND mediatype:movies NOT title:(News OR Longplay OR Broadcast OR Commercials)',
   },
 ];
+
+const JUNK_TITLE_PATTERN =
+  /\b(soundtrack only|audiobook|pdf|morning news|longplay|gamevideoarchive|recorded vhs|vhs tape|commercials only|podcast)\b/i;
 
 function normalizeField(val: string | string[] | undefined): string {
   if (!val) return '';
@@ -44,12 +97,12 @@ export async function fetchArchiveCartoons(): Promise<{
   const errors: string[] = [];
 
   await Promise.all(
-    STUDIO_QUERIES.map(async ({ studio, query }) => {
+    STUDIO_QUERIES.map(async ({ studio, query, rows }) => {
       try {
         const params = new URLSearchParams({
           q: query,
           output: 'json',
-          rows: '20',
+          rows: String(rows),
           page: '1',
           'sort[]': 'downloads desc',
         });
@@ -59,7 +112,7 @@ export async function fetchArchiveCartoons(): Promise<{
 
         const url = `https://archive.org/advancedsearch.php?${params.toString()}`;
         const response = await fetch(url, {
-          signal: AbortSignal.timeout(12000),
+          signal: AbortSignal.timeout(15000),
         });
 
         if (!response.ok) {
@@ -75,15 +128,14 @@ export async function fetchArchiveCartoons(): Promise<{
           const description = normalizeField(doc.description).trim();
 
           if (!identifier || !title) continue;
-          // Skip non-video items or audio-only commentary if clearly labeled
-          if (/\b(soundtrack only|audiobook|pdf)\b/i.test(title)) continue;
+          if (JUNK_TITLE_PATTERN.test(title)) continue;
 
           const thumbnailUrl = `https://archive.org/services/img/${encodeURIComponent(identifier)}`;
           const embedUrl = `https://archive.org/embed/${encodeURIComponent(identifier)}?autoplay=1`;
 
           items.push({
             title,
-            description: description.slice(0, 420),
+            description: description.slice(0, 240),
             studio,
             thumbnailUrl,
             source: {

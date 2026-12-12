@@ -8,12 +8,12 @@ import {
 } from 'firebase/firestore';
 import { CartoonItem, CatalogSnapshot } from '../types/cartoon';
 
-const LOCAL_CATALOG_KEY = 'klassiek_cartoon_theater_catalog_v1';
+const LOCAL_CATALOG_KEY = 'klassiek_cartoon_theater_catalog_v2';
 const LOCAL_FAVORITES_KEY = 'klassiek_cartoon_theater_favorites_v1';
 const LOCAL_YT_KEY = 'klassiek_cartoon_theater_youtube_key_v1';
 
 const FIRESTORE_COLLECTION = 'cartoon_theater';
-const FIRESTORE_DOC_ID = 'catalog_main';
+const FIRESTORE_DOC_ID = 'catalog_main_v2';
 
 let cachedDb: Firestore | null = null;
 let firebaseInitAttempted = false;

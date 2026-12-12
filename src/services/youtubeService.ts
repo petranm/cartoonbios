@@ -25,7 +25,11 @@ interface YouTubeSearchResponse {
 const YOUTUBE_QUERIES: Array<{ studio: StudioId; query: string }> = [
   {
     studio: 'warner',
-    query: 'Looney Tunes Bugs Bunny Daffy Duck classic cartoon',
+    query: 'Bugs Bunny Daffy Duck Porky Pig Tweety Sylvester Looney Tunes classic cartoon',
+  },
+  {
+    studio: 'warner',
+    query: 'Road Runner Wile E Coyote Animaniacs Pinky and the Brain classic cartoon',
   },
   {
     studio: 'fleischer',
@@ -33,7 +37,7 @@ const YOUTUBE_QUERIES: Array<{ studio: StudioId; query: string }> = [
   },
   {
     studio: 'disney',
-    query: 'Mickey Mouse Donald Duck Silly Symphonies Goofy classic cartoon',
+    query: 'Mickey Mouse Donald Duck Goofy Pluto Silly Symphonies Disney classic cartoon',
   },
 ];
 
@@ -58,7 +62,7 @@ export async function fetchYouTubeCartoons(apiKey: string): Promise<{
           type: 'video',
           videoEmbeddable: 'true',
           safeSearch: 'strict',
-          maxResults: '12',
+          maxResults: '25',
           q: query,
           key: trimmedKey,
         });

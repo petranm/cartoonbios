@@ -13,12 +13,20 @@ interface DailymotionResponse {
 }
 
 const DAILYMOTION_QUERIES: Array<{ studio: StudioId; term: string }> = [
-  { studio: 'warner', term: 'Looney Tunes Bugs Bunny Daffy Duck cartoon' },
-  { studio: 'warner', term: 'Animaniacs Pinky and the Brain Batman animated' },
-  { studio: 'fleischer', term: 'Betty Boop Fleischer classic cartoon' },
-  { studio: 'fleischer', term: 'Popeye Superman Fleischer classic cartoon' },
-  { studio: 'disney', term: 'Mickey Mouse Donald Duck classic cartoon' },
-  { studio: 'disney', term: 'Disney Silly Symphonies Goofy classic' },
+  { studio: 'warner', term: 'Bugs Bunny classic cartoon' },
+  { studio: 'warner', term: 'Daffy Duck Porky Pig Looney Tunes' },
+  { studio: 'warner', term: 'Tweety Sylvester cartoon' },
+  { studio: 'warner', term: 'Road Runner Wile E Coyote cartoon' },
+  { studio: 'warner', term: 'Foghorn Leghorn Yosemite Sam Elmer Fudd' },
+  { studio: 'warner', term: 'Animaniacs Pinky and the Brain' },
+  { studio: 'warner', term: 'Batman The Animated Series' },
+  { studio: 'fleischer', term: 'Betty Boop classic cartoon' },
+  { studio: 'fleischer', term: 'Popeye Olive Oyl Bluto classic cartoon' },
+  { studio: 'fleischer', term: 'Superman Fleischer 1941 cartoon' },
+  { studio: 'fleischer', term: 'Fleischer Color Classics Koko the Clown' },
+  { studio: 'disney', term: 'Mickey Mouse Minnie Mouse classic cartoon' },
+  { studio: 'disney', term: 'Donald Duck Scrooge McDuck classic cartoon' },
+  { studio: 'disney', term: 'Goofy Pluto Chip Dale Silly Symphonies' },
 ];
 
 export async function fetchDailymotionCartoons(): Promise<{
@@ -33,10 +41,10 @@ export async function fetchDailymotionCartoons(): Promise<{
       try {
         const url = `https://api.dailymotion.com/videos?search=${encodeURIComponent(
           term
-        )}&fields=id,title,description,thumbnail_240_url,duration&limit=10`;
+        )}&fields=id,title,description,thumbnail_240_url,duration&limit=30`;
 
         const response = await fetch(url, {
-          signal: AbortSignal.timeout(12000),
+          signal: AbortSignal.timeout(15000),
         });
 
         if (!response.ok) {
@@ -63,7 +71,7 @@ export async function fetchDailymotionCartoons(): Promise<{
 
           items.push({
             title: video.title,
-            description: (video.description || '').slice(0, 420),
+            description: (video.description || '').slice(0, 240),
             studio,
             thumbnailUrl,
             source: {

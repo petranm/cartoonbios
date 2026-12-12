@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -210,7 +210,23 @@ export const CatalogDrawer: React.FC<CatalogDrawerProps> = ({
   onToggleMarathon,
   onRefreshIndex,
 }) => {
+  const PAGE_SIZE = 60;
+  const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [
+    filters.search,
+    filters.studio,
+    filters.theme,
+    filters.source,
+    filters.favoritesOnly,
+  ]);
+
   if (!isOpen) return null;
+
+  const visibleCartoons = filteredCartoons.slice(0, visibleCount);
+  const remainingCount = Math.max(0, filteredCartoons.length - visibleCartoons.length);
 
   const formattedUpdated =
     lastUpdated > 0
@@ -489,17 +505,31 @@ export const CatalogDrawer: React.FC<CatalogDrawerProps> = ({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredCartoons.map((cartoon) => (
-                <CartoonCard
-                  key={cartoon.id}
-                  cartoon={cartoon}
-                  isSelected={cartoon.id === selectedCartoonId}
-                  isFavorite={favorites.has(cartoon.id)}
-                  onSelect={() => onSelectCartoon(cartoon)}
-                  onToggleFavorite={() => onToggleFavorite(cartoon.id)}
-                />
-              ))}
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {visibleCartoons.map((cartoon) => (
+                  <CartoonCard
+                    key={cartoon.id}
+                    cartoon={cartoon}
+                    isSelected={cartoon.id === selectedCartoonId}
+                    isFavorite={favorites.has(cartoon.id)}
+                    onSelect={() => onSelectCartoon(cartoon)}
+                    onToggleFavorite={() => onToggleFavorite(cartoon.id)}
+                  />
+                ))}
+              </div>
+
+              {remainingCount > 0 && (
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                    className="px-5 py-2.5 rounded-md border border-[#E0B44C]/35 bg-[#1B1517] text-xs sm:text-sm font-medium text-[#F5EFE6] hover:bg-[#271E21] hover:border-[#E0B44C]/60 transition-colors cursor-pointer"
+                  >
+                    Toon meer cartoons (nog {remainingCount} beschikbaar)
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
