@@ -8,8 +8,8 @@ import {
 
 export const SOURCE_PRIORITY: SourcePlatform[] = [
   'internet_archive',
-  'youtube',
-  'dailymotion',
+  'wikimedia',
+  'peertube',
 ];
 
 const NOISE_PHRASES = [
@@ -298,9 +298,13 @@ export function mergeCartoons(
   }
 
   return Array.from(byNormalized.values()).sort((a, b) => {
-    const aHasArchive = a.sources.some((s) => s.platform === 'internet_archive') ? 1 : 0;
-    const bHasArchive = b.sources.some((s) => s.platform === 'internet_archive') ? 1 : 0;
-    if (bHasArchive !== aHasArchive) return bHasArchive - aHasArchive;
+    const rank = (item: CartoonItem) => {
+      if (item.sources.some((s) => s.platform === 'internet_archive')) return 2;
+      if (item.sources.some((s) => s.platform === 'wikimedia')) return 1;
+      return 0;
+    };
+    const rankDiff = rank(b) - rank(a);
+    if (rankDiff !== 0) return rankDiff;
 
     const sourceDiff = b.sources.length - a.sources.length;
     if (sourceDiff !== 0) return sourceDiff;

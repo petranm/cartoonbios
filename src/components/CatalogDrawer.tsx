@@ -80,8 +80,8 @@ const THEME_OPTIONS: Array<{ value: ThemeId | 'alle'; label: string }> = [
 const SOURCE_OPTIONS: Array<{ value: SourcePlatform | 'alle'; label: string }> = [
   { value: 'alle', label: 'Alle' },
   { value: 'internet_archive', label: 'Internet Archive' },
-  { value: 'dailymotion', label: 'Dailymotion' },
-  { value: 'youtube', label: 'YouTube' },
+  { value: 'wikimedia', label: 'Wikimedia' },
+  { value: 'peertube', label: 'PeerTube' },
 ];
 
 interface CartoonCardProps {
@@ -890,7 +890,7 @@ export const CatalogDrawer: React.FC<CatalogDrawerProps> = ({
                       Klassieke cartoons worden geïndexeerd...
                     </p>
                     <p className="text-xs text-[#B7A99C] mt-1">
-                      We doorzoeken Internet Archive, Dailymotion en YouTube.
+                      We doorzoeken Internet Archive, Wikimedia Commons en PeerTube.
                     </p>
                   </div>
                 ) : filteredCartoons.length === 0 ? (

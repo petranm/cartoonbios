@@ -1,0 +1,108 @@
+import { RawCartoonEntry, StudioId } from '../types/cartoon';
+
+interface PeerTubeSearchVideo {
+  uuid?: string;
+  name?: string;
+  description?: string | null;
+  duration?: number;
+  embedUrl?: string;
+  url?: string;
+  thumbnailUrl?: string;
+  previewUrl?: string;
+  nsfw?: boolean;
+  isLive?: boolean;
+}
+
+interface PeerTubeSearchResponse {
+  total?: number;
+  data?: PeerTubeSearchVideo[];
+}
+
+const PEERTUBE_QUERIES: Array<{ studio: StudioId; term: string }> = [
+  { studio: 'warner', term: 'Looney Tunes classic cartoon' },
+  { studio: 'warner', term: 'Bugs Bunny cartoon' },
+  { studio: 'warner', term: 'Daffy Duck Porky Pig cartoon' },
+  { studio: 'warner', term: 'Merrie Melodies cartoon' },
+  { studio: 'fleischer', term: 'Betty Boop cartoon' },
+  { studio: 'fleischer', term: 'Popeye the Sailor classic cartoon' },
+  { studio: 'fleischer', term: 'Superman Fleischer 1941' },
+  { studio: 'disney', term: 'Mickey Mouse classic cartoon' },
+  { studio: 'disney', term: 'Donald Duck classic cartoon' },
+  { studio: 'disney', term: 'Silly Symphonies Disney' },
+];
+
+const JUNK_PATTERN =
+  /\b(gameplay|playthrough|let'?s play|walkthrough|speedrun|lost in time|minecraft|roblox|multiversus|fandub|reaction|unboxing|trailer|ytp|parody|meme|tiktok|podcast|review|tier list|ranking|disneyland|disney world)\b/i;
+
+export async function fetchPeertubeCartoons(): Promise<{
+  items: RawCartoonEntry[];
+  errors: string[];
+}> {
+  const items: RawCartoonEntry[] = [];
+  const errors: string[] = [];
+  const seenEmbeds = new Set<string>();
+
+  await Promise.all(
+    PEERTUBE_QUERIES.map(async ({ studio, term }) => {
+      try {
+        const params = new URLSearchParams({
+          search: term,
+          count: '25',
+          nsfw: 'false',
+          sort: '-match',
+        });
+
+        const url = `https://sepiasearch.org/api/v1/search/videos?${params.toString()}`;
+        const response = await fetch(url, {
+          signal: AbortSignal.timeout(15000),
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const data = (await response.json()) as PeerTubeSearchResponse;
+        const list = data?.data ?? [];
+
+        for (const video of list) {
+          if (!video.uuid || !video.name || !video.embedUrl) continue;
+          if (video.nsfw || video.isLive) continue;
+          if (!video.embedUrl.startsWith('https://')) continue;
+          if (seenEmbeds.has(video.embedUrl)) continue;
+          if (JUNK_PATTERN.test(video.name)) continue;
+
+          if (
+            typeof video.duration === 'number' &&
+            (video.duration < 45 || video.duration > 4800)
+          ) {
+            continue;
+          }
+
+          seenEmbeds.add(video.embedUrl);
+
+          const thumbnailUrl = video.thumbnailUrl || video.previewUrl || '';
+          const description = (video.description || '').slice(0, 240);
+
+          items.push({
+            title: video.name,
+            description,
+            studio,
+            thumbnailUrl,
+            source: {
+              platform: 'peertube',
+              videoId: video.uuid,
+              embedUrl: video.embedUrl,
+              thumbnailUrl,
+              durationSeconds: video.duration,
+            },
+          });
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Netwerkfout';
+        errors.push(`PeerTube (${studio}): ${msg}`);
+      }
+    })
+  );
+
+  return { items, errors };
+}

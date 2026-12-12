@@ -8,7 +8,12 @@ export type ThemeId =
   | 'dieren'
   | 'overig';
 
-export type SourcePlatform = 'internet_archive' | 'youtube' | 'dailymotion';
+export type SourcePlatform = 'internet_archive' | 'wikimedia' | 'peertube';
+
+export interface MediaStreamOption {
+  url: string;
+  type: string;
+}
 
 export interface CartoonSource {
   platform: SourcePlatform;
@@ -16,6 +21,7 @@ export interface CartoonSource {
   embedUrl: string;
   thumbnailUrl?: string;
   durationSeconds?: number;
+  mediaStreams?: MediaStreamOption[];
 }
 
 export interface RawCartoonEntry {
@@ -78,6 +84,6 @@ export const THEME_LABELS: Record<ThemeId, string> = {
 
 export const PLATFORM_LABELS: Record<SourcePlatform, string> = {
   internet_archive: 'Internet Archive',
-  youtube: 'YouTube',
-  dailymotion: 'Dailymotion',
+  wikimedia: 'Wikimedia',
+  peertube: 'PeerTube',
 };

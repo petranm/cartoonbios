@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ExternalLink,
   Film,
   Loader2,
   Maximize2,
@@ -15,43 +14,11 @@ import {
 import {
   CartoonItem,
   CartoonSource,
+  MediaStreamOption,
   PLATFORM_LABELS,
   STUDIO_LABELS,
   THEME_LABELS,
 } from '../types/cartoon';
-
-interface YTPlayerInstance {
-  destroy: () => void;
-}
-
-interface YTNamespace {
-  Player: new (
-    element: HTMLElement | string,
-    options: {
-      videoId: string;
-      width?: string | number;
-      height?: string | number;
-      playerVars?: Record<string, string | number>;
-      events?: {
-        onReady?: () => void;
-        onStateChange?: (event: { data: number }) => void;
-        onError?: () => void;
-      };
-    }
-  ) => YTPlayerInstance;
-  PlayerState?: {
-    ENDED: number;
-    PLAYING: number;
-    PAUSED: number;
-  };
-}
-
-declare global {
-  interface Window {
-    YT?: YTNamespace;
-    onYouTubeIframeAPIReady?: () => void;
-  }
-}
 
 interface ArchiveMetadataFile {
   name?: string;
@@ -61,15 +28,15 @@ interface ArchiveMetadataFile {
   title?: string;
 }
 
-interface ArchiveEpisode {
+interface ResolvedEpisode {
   key: string;
   label: string;
-  urls: string[];
+  streams: MediaStreamOption[];
 }
 
-interface ArchivePlaybackState {
+interface NativePlaybackState {
   status: 'idle' | 'loading' | 'ready' | 'fallback_embed';
-  episodes: ArchiveEpisode[];
+  episodes: ResolvedEpisode[];
   activeEpisodeIndex: number;
   activeVariantIndex: number;
 }
@@ -82,7 +49,6 @@ interface VideoPlayerProps {
   isMarathonMode: boolean;
   playlistPosition: { index: number; total: number } | null;
   catalogCount: number;
-  dailymotionPlayerId: string;
   onPlayStateChange: (playing: boolean) => void;
   onSwitchSource: (source: CartoonSource) => void;
   onSourceUnavailable: (cartoonId: string, source: CartoonSource) => void;
@@ -92,7 +58,7 @@ interface VideoPlayerProps {
   onStop: () => void;
 }
 
-const INITIAL_ARCHIVE_STATE: ArchivePlaybackState = {
+const INITIAL_NATIVE_STATE: NativePlaybackState = {
   status: 'idle',
   episodes: [],
   activeEpisodeIndex: 0,
@@ -120,7 +86,7 @@ function prettifyEpisodeLabel(fileName: string, title?: string): string {
   return cleaned || baseName;
 }
 
-function scoreMp4Candidate(file: ArchiveMetadataFile): number {
+function scoreArchiveMp4(file: ArchiveMetadataFile): number {
   const format = (file.format || '').toLowerCase();
   const nameLower = (file.name || '').toLowerCase();
   const sizeBytes = Number(file.size) || 0;
@@ -129,45 +95,28 @@ function scoreMp4Candidate(file: ArchiveMetadataFile): number {
   const is512kb = format.includes('512kb') || nameLower.endsWith('_512kb.mp4');
   const isH264 = format.includes('h.264') || format.includes('mpeg4');
 
-  // Prefer IA's official H.264 web derivatives (guaranteed AAC + H.264 + faststart for iOS Safari)
-  if (isIaH264 && (sizeBytes === 0 || sizeBytes <= 600_000_000)) {
-    return 100;
-  }
-  if (is512kb) {
-    return 92;
-  }
-  if (isH264 && (sizeBytes === 0 || sizeBytes <= 350_000_000)) {
-    return 85;
-  }
-  if (sizeBytes === 0 || sizeBytes <= 500_000_000) {
-    return 65;
-  }
+  if (isIaH264 && (sizeBytes === 0 || sizeBytes <= 600_000_000)) return 100;
+  if (is512kb) return 92;
+  if (isH264 && (sizeBytes === 0 || sizeBytes <= 350_000_000)) return 85;
+  if (sizeBytes === 0 || sizeBytes <= 500_000_000) return 65;
   return 30;
 }
 
 function extractArchiveEpisodes(
   videoId: string,
   files: ArchiveMetadataFile[]
-): ArchiveEpisode[] {
+): ResolvedEpisode[] {
   const grouped = new Map<
     string,
     { label: string; variants: Array<{ url: string; score: number }> }
   >();
 
   for (const file of files) {
-    if (typeof file.name !== 'string' || !/\.mp4$/i.test(file.name)) {
-      continue;
-    }
-    if (file.private === 'true' || file.private === true) {
-      continue;
-    }
-    if (file.name.includes('__MACOSX') || /(^|\/)\._/.test(file.name)) {
-      continue;
-    }
+    if (typeof file.name !== 'string' || !/\.mp4$/i.test(file.name)) continue;
+    if (file.private === 'true' || file.private === true) continue;
+    if (file.name.includes('__MACOSX') || /(^|\/)\._/.test(file.name)) continue;
     const sizeBytes = Number(file.size) || 0;
-    if (sizeBytes > 0 && sizeBytes < 50_000) {
-      continue;
-    }
+    if (sizeBytes > 0 && sizeBytes < 50_000) continue;
 
     const baseName = file.name.split('/').pop() || file.name;
     const stem = baseName
@@ -177,7 +126,7 @@ function extractArchiveEpisodes(
       .trim();
     const key = stem || baseName.toLowerCase();
     const url = buildArchiveDownloadUrl(videoId, file.name);
-    const score = scoreMp4Candidate(file);
+    const score = scoreArchiveMp4(file);
 
     const existing = grouped.get(key);
     if (!existing) {
@@ -201,61 +150,27 @@ function extractArchiveEpisodes(
       return {
         key,
         label: entry.label,
-        urls: entry.variants.map((v) => v.url),
+        streams: entry.variants.map((v) => ({ url: v.url, type: 'video/mp4' })),
       };
     })
     .sort((a, b) => a.label.localeCompare(b.label, 'nl', { numeric: true }));
 }
 
-function getResolvedEmbedUrl(
-  source: CartoonSource,
-  dailymotionPlayerId: string
-): string {
-  if (source.platform === 'dailymotion') {
-    const cleanPlayerId = dailymotionPlayerId.trim();
-    if (cleanPlayerId) {
-      return `https://geo.dailymotion.com/player/${encodeURIComponent(
-        cleanPlayerId
-      )}.html?video=${encodeURIComponent(source.videoId)}`;
-    }
-    return '';
-  }
+function getFallbackEmbedUrl(source: CartoonSource): string {
   if (source.platform === 'internet_archive') {
     return `https://archive.org/embed/${encodeURIComponent(source.videoId)}`;
   }
-  return source.embedUrl;
-}
-
-let ytApiLoadPromise: Promise<void> | null = null;
-
-function loadYouTubeIframeApi(): Promise<void> {
-  if (window.YT && window.YT.Player) {
-    return Promise.resolve();
-  }
-  if (ytApiLoadPromise) {
-    return ytApiLoadPromise;
-  }
-
-  ytApiLoadPromise = new Promise<void>((resolve) => {
-    const existingScript = document.querySelector(
-      'script[src="https://www.youtube.com/iframe_api"]'
-    );
-    const prevCallback = window.onYouTubeIframeAPIReady;
-
-    window.onYouTubeIframeAPIReady = () => {
-      if (prevCallback) prevCallback();
-      resolve();
-    };
-
-    if (!existingScript) {
-      const script = document.createElement('script');
-      script.src = 'https://www.youtube.com/iframe_api';
-      script.async = true;
-      document.head.appendChild(script);
+  if (source.platform === 'peertube') {
+    try {
+      const url = new URL(source.embedUrl);
+      url.searchParams.set('autoplay', '1');
+      url.searchParams.set('peertubeLink', '0');
+      return url.toString();
+    } catch {
+      return source.embedUrl;
     }
-  });
-
-  return ytApiLoadPromise;
+  }
+  return source.embedUrl;
 }
 
 export const VideoPlayer: React.FC<VideoPlayerProps> = ({
@@ -266,7 +181,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   isMarathonMode,
   playlistPosition,
   catalogCount,
-  dailymotionPlayerId,
   onPlayStateChange,
   onSwitchSource,
   onSourceUnavailable,
@@ -275,11 +189,10 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   onToggleFullscreen,
   onStop,
 }) => {
-  const ytContainerRef = useRef<HTMLDivElement | null>(null);
-  const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
-  const [iaState, setIaState] = useState<ArchivePlaybackState>(INITIAL_ARCHIVE_STATE);
+  const [playback, setPlayback] =
+    useState<NativePlaybackState>(INITIAL_NATIVE_STATE);
   const [needsTapToPlay, setNeedsTapToPlay] = useState<boolean>(false);
   const [isBuffering, setIsBuffering] = useState<boolean>(false);
 
@@ -300,10 +213,10 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     sourceUnavailableRef.current = onSourceUnavailable;
   }, [onSourceUnavailable]);
 
-  // Resolve direct MP4 stream(s) from Internet Archive metadata for native HTML5 playback
+  // Resolve direct HTML5 stream(s) for Internet Archive, Wikimedia Commons, and PeerTube
   useEffect(() => {
-    if (!cartoon || !activeSource || activeSource.platform !== 'internet_archive') {
-      setIaState(INITIAL_ARCHIVE_STATE);
+    if (!cartoon || !activeSource) {
+      setPlayback(INITIAL_NATIVE_STATE);
       setNeedsTapToPlay(false);
       setIsBuffering(false);
       return;
@@ -313,14 +226,130 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     const currentCartoonId = cartoon.id;
     const currentSource = activeSource;
 
-    setIaState({
+    setNeedsTapToPlay(false);
+    setIsBuffering(false);
+
+    // 1. Wikimedia Commons: streams (WebM VP9 + QuickTime MOV) are already indexed
+    if (currentSource.platform === 'wikimedia') {
+      const streams = currentSource.mediaStreams ?? [];
+      if (streams.length > 0) {
+        setPlayback({
+          status: 'ready',
+          episodes: [
+            {
+              key: currentSource.videoId,
+              label: cartoon.title,
+              streams,
+            },
+          ],
+          activeEpisodeIndex: 0,
+          activeVariantIndex: 0,
+        });
+      } else {
+        sourceUnavailableRef.current(currentCartoonId, currentSource);
+      }
+      return;
+    }
+
+    // 2. PeerTube: try resolving direct MP4 stream via open PeerTube API, fallback cleanly to PeerTube embed iframe
+    if (currentSource.platform === 'peertube') {
+      setPlayback({
+        status: 'loading',
+        episodes: [],
+        activeEpisodeIndex: 0,
+        activeVariantIndex: 0,
+      });
+
+      let apiUrl = '';
+      try {
+        apiUrl = new URL(
+          `/api/v1/videos/${encodeURIComponent(currentSource.videoId)}`,
+          currentSource.embedUrl
+        ).toString();
+      } catch {
+        setPlayback({
+          status: 'fallback_embed',
+          episodes: [],
+          activeEpisodeIndex: 0,
+          activeVariantIndex: 0,
+        });
+        return;
+      }
+
+      fetch(apiUrl, { signal: AbortSignal.timeout(5000) })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (cancelled) return;
+          const files: Array<{
+            fileUrl?: string;
+            resolution?: { id?: number };
+          }> = Array.isArray(data?.files) ? data.files : [];
+
+          const mp4Files = files
+            .filter(
+              (f) =>
+                typeof f.fileUrl === 'string' &&
+                f.fileUrl.startsWith('https://') &&
+                /\.mp4(\?|$)/i.test(f.fileUrl)
+            )
+            .sort((a, b) => {
+              const score = (res = 0) => {
+                if (res >= 480 && res <= 720) return 100;
+                if (res > 720 && res <= 1080) return 85;
+                if (res >= 360) return 70;
+                return 40;
+              };
+              return score(b.resolution?.id) - score(a.resolution?.id);
+            });
+
+          if (mp4Files.length > 0) {
+            setPlayback({
+              status: 'ready',
+              episodes: [
+                {
+                  key: currentSource.videoId,
+                  label: cartoon.title,
+                  streams: mp4Files.map((f) => ({
+                    url: f.fileUrl as string,
+                    type: 'video/mp4',
+                  })),
+                },
+              ],
+              activeEpisodeIndex: 0,
+              activeVariantIndex: 0,
+            });
+          } else {
+            // HLS-only or embed-only PeerTube instance: use clean open PeerTube iframe
+            setPlayback({
+              status: 'fallback_embed',
+              episodes: [],
+              activeEpisodeIndex: 0,
+              activeVariantIndex: 0,
+            });
+          }
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setPlayback({
+            status: 'fallback_embed',
+            episodes: [],
+            activeEpisodeIndex: 0,
+            activeVariantIndex: 0,
+          });
+        });
+
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    // 3. Internet Archive: resolve direct MP4 stream(s) from public metadata API
+    setPlayback({
       status: 'loading',
       episodes: [],
       activeEpisodeIndex: 0,
       activeVariantIndex: 0,
     });
-    setNeedsTapToPlay(false);
-    setIsBuffering(false);
 
     fetch(
       `https://archive.org/metadata/${encodeURIComponent(currentSource.videoId)}`,
@@ -330,7 +359,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       .then((meta) => {
         if (cancelled) return;
         if (!meta) {
-          setIaState({
+          setPlayback({
             status: 'fallback_embed',
             episodes: [],
             activeEpisodeIndex: 0,
@@ -355,7 +384,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         const episodes = extractArchiveEpisodes(currentSource.videoId, files);
 
         if (episodes.length > 0) {
-          setIaState({
+          setPlayback({
             status: 'ready',
             episodes,
             activeEpisodeIndex: 0,
@@ -373,7 +402,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         );
 
         if (hasAnyPublicVideo) {
-          setIaState({
+          setPlayback({
             status: 'fallback_embed',
             episodes: [],
             activeEpisodeIndex: 0,
@@ -385,7 +414,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       })
       .catch(() => {
         if (cancelled) return;
-        setIaState({
+        setPlayback({
           status: 'fallback_embed',
           episodes: [],
           activeEpisodeIndex: 0,
@@ -398,17 +427,27 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     };
   }, [cartoon?.id, activeSource?.platform, activeSource?.videoId]);
 
-  const activeArchiveEpisode =
-    iaState.status === 'ready'
-      ? iaState.episodes[iaState.activeEpisodeIndex] ?? null
+  const activeEpisode =
+    playback.status === 'ready'
+      ? playback.episodes[playback.activeEpisodeIndex] ?? null
       : null;
-  const activeArchiveUrl = activeArchiveEpisode
-    ? activeArchiveEpisode.urls[iaState.activeVariantIndex] ?? null
-    : null;
 
-  // Attempt autoplay whenever a new native MP4 stream is loaded; show clean tap-to-play button if mobile Safari blocks autoplay
+  const isMultiSourceWikimedia =
+    activeSource?.platform === 'wikimedia' &&
+    Boolean(activeEpisode && activeEpisode.streams.length > 1);
+
+  const activeSingleStream =
+    activeEpisode && !isMultiSourceWikimedia
+      ? activeEpisode.streams[playback.activeVariantIndex] ?? null
+      : null;
+
+  const activePlaybackKey = isMultiSourceWikimedia
+    ? `wm-${activeSource?.videoId}-${playback.activeEpisodeIndex}`
+    : activeSingleStream?.url ?? '';
+
+  // Attempt autoplay whenever a native HTML5 stream mounts; show tap-to-play overlay if mobile Safari blocks autoplay
   useEffect(() => {
-    if (!activeArchiveUrl) return;
+    if (!activePlaybackKey) return;
     const videoEl = videoRef.current;
     if (!videoEl) return;
 
@@ -422,12 +461,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           setNeedsTapToPlay(false);
         })
         .catch(() => {
-          // Expected on iOS Safari when autoplay is triggered asynchronously after metadata fetch
           setNeedsTapToPlay(true);
           setIsBuffering(false);
         });
     }
-  }, [activeArchiveUrl]);
+  }, [activePlaybackKey]);
 
   const handleManualVideoPlay = () => {
     const videoEl = videoRef.current;
@@ -443,18 +481,26 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
   const handleNativeVideoError = () => {
     setIsBuffering(false);
-    if (!activeArchiveEpisode) return;
+    if (!activeEpisode || !activeSource || !cartoon) return;
 
-    if (iaState.activeVariantIndex + 1 < activeArchiveEpisode.urls.length) {
-      setIaState((prev) => ({
+    if (
+      !isMultiSourceWikimedia &&
+      playback.activeVariantIndex + 1 < activeEpisode.streams.length
+    ) {
+      setPlayback((prev) => ({
         ...prev,
         activeVariantIndex: prev.activeVariantIndex + 1,
       }));
       return;
     }
 
-    // All MP4 variants failed for this item — try archive.org embed as last resort
-    setIaState((prev) => ({
+    if (activeSource.platform === 'wikimedia') {
+      sourceUnavailableRef.current(cartoon.id, activeSource);
+      return;
+    }
+
+    // Fallback to open iframe embed (Internet Archive or PeerTube)
+    setPlayback((prev) => ({
       ...prev,
       status: 'fallback_embed',
     }));
@@ -462,12 +508,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
   const handleNativeVideoEnded = () => {
     if (
-      iaState.status === 'ready' &&
-      iaState.episodes.length > 1 &&
-      iaState.activeEpisodeIndex + 1 < iaState.episodes.length &&
+      playback.status === 'ready' &&
+      playback.episodes.length > 1 &&
+      playback.activeEpisodeIndex + 1 < playback.episodes.length &&
       !autoAdvanceRef.current
     ) {
-      setIaState((prev) => ({
+      setPlayback((prev) => ({
         ...prev,
         activeEpisodeIndex: prev.activeEpisodeIndex + 1,
         activeVariantIndex: 0,
@@ -481,120 +527,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       onPlayStateChange(false);
     }
   };
-
-  // YouTube IFrame Player API integration
-  useEffect(() => {
-    if (!cartoon || !activeSource || activeSource.platform !== 'youtube') {
-      if (ytPlayerRef.current) {
-        try {
-          ytPlayerRef.current.destroy();
-        } catch {
-          // Ignore destroy errors
-        }
-        ytPlayerRef.current = null;
-      }
-      return;
-    }
-
-    let cancelled = false;
-
-    loadYouTubeIframeApi().then(() => {
-      if (cancelled || !ytContainerRef.current || !window.YT?.Player) return;
-
-      if (ytPlayerRef.current) {
-        try {
-          ytPlayerRef.current.destroy();
-        } catch {
-          // Ignore
-        }
-        ytPlayerRef.current = null;
-      }
-
-      ytContainerRef.current.innerHTML = '';
-      const mountEl = document.createElement('div');
-      mountEl.className = 'w-full h-full';
-      ytContainerRef.current.appendChild(mountEl);
-
-      ytPlayerRef.current = new window.YT.Player(mountEl, {
-        videoId: activeSource.videoId,
-        width: '100%',
-        height: '100%',
-        playerVars: {
-          autoplay: 1,
-          rel: 0,
-          modestbranding: 1,
-          playsinline: 1,
-        },
-        events: {
-          onReady: () => {
-            if (!cancelled) {
-              onPlayStateChange(true);
-            }
-          },
-          onStateChange: (event) => {
-            if (cancelled) return;
-            const endedState = window.YT?.PlayerState?.ENDED ?? 0;
-            const playingState = window.YT?.PlayerState?.PLAYING ?? 1;
-            const pausedState = window.YT?.PlayerState?.PAUSED ?? 2;
-
-            if (event.data === playingState) {
-              onPlayStateChange(true);
-            } else if (event.data === pausedState) {
-              onPlayStateChange(false);
-            } else if (event.data === endedState) {
-              if (autoAdvanceRef.current) {
-                nextCartoonRef.current();
-              } else {
-                onPlayStateChange(false);
-              }
-            }
-          },
-          onError: () => {
-            if (!cancelled && cartoon && activeSource) {
-              sourceUnavailableRef.current(cartoon.id, activeSource);
-            }
-          },
-        },
-      });
-    });
-
-    return () => {
-      cancelled = true;
-      if (ytPlayerRef.current) {
-        try {
-          ytPlayerRef.current.destroy();
-        } catch {
-          // Ignore
-        }
-        ytPlayerRef.current = null;
-      }
-    };
-  }, [cartoon?.id, activeSource?.platform, activeSource?.videoId, onPlayStateChange]);
-
-  // Listen for Dailymotion postMessage end events when available
-  useEffect(() => {
-    if (!activeSource || activeSource.platform !== 'dailymotion') return;
-
-    const handleMessage = (event: MessageEvent) => {
-      if (typeof event.origin !== 'string' || !event.origin.includes('dailymotion')) {
-        return;
-      }
-      const data = event.data;
-      const isEnded =
-        (typeof data === 'string' &&
-          (data.includes('video_end') || data.includes('end'))) ||
-        (typeof data === 'object' &&
-          data !== null &&
-          (data.event === 'video_end' || data.event === 'end'));
-
-      if (isEnded && autoAdvanceRef.current) {
-        nextCartoonRef.current();
-      }
-    };
-
-    window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
-  }, [activeSource]);
 
   const renderActiveMedia = () => {
     if (!cartoon || !activeSource) {
@@ -639,7 +571,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
             <p className="text-sm sm:text-base text-[#C4B7AA] max-w-md mb-6 leading-relaxed">
               {catalogCount > 0
-                ? `${catalogCount} geïndexeerde tekenfilms uit het archief staan klaar om af te spelen.`
+                ? `${catalogCount} geïndexeerde tekenfilms uit open archieven staan klaar om af te spelen.`
                 : 'De archieven worden geladen voor jouw nostalgische cartoon-voorstelling.'}
             </p>
 
@@ -668,153 +600,97 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       );
     }
 
-    if (activeSource.platform === 'youtube') {
+    if (playback.status === 'loading' || playback.status === 'idle') {
       return (
-        <div
-          ref={ytContainerRef}
-          className="w-full h-full bg-black"
-          aria-label={`Videospeler voor ${cartoon.title}`}
-        />
-      );
-    }
-
-    if (activeSource.platform === 'internet_archive') {
-      if (iaState.status === 'loading' || iaState.status === 'idle') {
-        return (
-          <div className="relative w-full h-full flex flex-col items-center justify-center bg-[#090708] text-center px-6">
-            {cartoon.thumbnailUrl && (
-              <img
-                src={cartoon.thumbnailUrl}
-                alt=""
-                aria-hidden="true"
-                referrerPolicy="no-referrer"
-                className="absolute inset-0 w-full h-full object-cover opacity-20 blur-sm"
-              />
-            )}
-            <div className="relative z-10 flex flex-col items-center gap-3">
-              <Loader2 className="h-9 w-9 text-[#E0B44C] animate-spin" />
-              <p className="text-sm font-medium text-[#F5EFE6]">
-                Filmrol laden...
-              </p>
-            </div>
-          </div>
-        );
-      }
-
-      if (iaState.status === 'ready' && activeArchiveUrl) {
-        return (
-          <div className="relative w-full h-full bg-black">
-            <video
-              ref={videoRef}
-              key={activeArchiveUrl}
-              src={activeArchiveUrl}
-              poster={cartoon.thumbnailUrl || undefined}
-              controls
-              playsInline
-              autoPlay
-              preload="metadata"
-              onLoadedData={() => setIsBuffering(false)}
-              onCanPlay={() => setIsBuffering(false)}
-              onWaiting={() => setIsBuffering(true)}
-              onPlaying={() => {
-                setIsBuffering(false);
-                setNeedsTapToPlay(false);
-                onPlayStateChange(true);
-              }}
-              onPlay={() => {
-                setNeedsTapToPlay(false);
-                onPlayStateChange(true);
-              }}
-              onPause={() => onPlayStateChange(false)}
-              onEnded={handleNativeVideoEnded}
-              onError={handleNativeVideoError}
-              className="w-full h-full bg-black object-contain"
-              aria-label={cartoon.title}
+        <div className="relative w-full h-full flex flex-col items-center justify-center bg-[#090708] text-center px-6">
+          {cartoon.thumbnailUrl && (
+            <img
+              src={cartoon.thumbnailUrl}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover opacity-20 blur-sm"
             />
-
-            {isBuffering && !needsTapToPlay && (
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25">
-                <Loader2 className="h-9 w-9 text-[#E0B44C] animate-spin drop-shadow" />
-              </div>
-            )}
-
-            {needsTapToPlay && (
-              <button
-                type="button"
-                onClick={handleManualVideoPlay}
-                className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/55 hover:bg-black/45 transition-colors cursor-pointer"
-                aria-label={`Start ${cartoon.title}`}
-              >
-                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#E0B44C] text-[#120E10] shadow-[0_8px_32px_rgba(0,0,0,0.65)]">
-                  <Play className="h-7 w-7 fill-current ml-0.5" />
-                </span>
-                <span className="px-3.5 py-1.5 rounded-md bg-black/75 border border-[#E0B44C]/35 text-xs sm:text-sm font-semibold text-[#F5EFE6]">
-                  Tik om af te spelen
-                </span>
-              </button>
-            )}
-          </div>
-        );
-      }
-
-      // Fallback to Internet Archive iframe embed (without forced autoplay so mobile tap works)
-      return (
-        <iframe
-          key={`ia-embed-${activeSource.videoId}`}
-          src={getResolvedEmbedUrl(activeSource, dailymotionPlayerId)}
-          title={cartoon.title}
-          className="w-full h-full border-0 bg-black"
-          allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
-          allowFullScreen
-          referrerPolicy="strict-origin-when-cross-origin"
-        />
-      );
-    }
-
-    // Dailymotion player embed (only with registered Player ID; never load blocked anonymous iframe)
-    const dmEmbedUrl = getResolvedEmbedUrl(activeSource, dailymotionPlayerId);
-    if (!dmEmbedUrl) {
-      return (
-        <div className="w-full h-full flex flex-col items-center justify-center px-6 text-center bg-[#0C090A]">
-          <Film className="h-9 w-9 text-[#E0B44C] mb-3" />
-          <p className="text-sm sm:text-base font-semibold text-[#F5EFE6] mb-1.5">
-            Dailymotion vereist een eigen Player ID
-          </p>
-          <p className="text-xs sm:text-sm text-[#B7A99C] max-w-md mb-5 leading-relaxed">
-            Zonder Dailymotion Studio Player ID blokkeert Dailymotion ingesloten video&apos;s. Stel een Player ID in bij Instellingen of open deze video direct op Dailymotion.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <a
-              href={`https://www.dailymotion.com/video/${encodeURIComponent(
-                activeSource.videoId
-              )}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#E0B44C] text-[#120E10] text-xs sm:text-sm font-semibold hover:bg-[#ebbf5e] transition-colors"
-            >
-              <ExternalLink className="h-4 w-4" />
-              Open op Dailymotion
-            </a>
-            <button
-              type="button"
-              onClick={onNextCartoon}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-[#E0B44C]/35 bg-[#1C1618] text-[#F5EFE6] text-xs sm:text-sm font-medium hover:bg-[#281F22] transition-colors cursor-pointer"
-            >
-              <SkipForward className="h-4 w-4 text-[#E0B44C]" />
-              Volgende cartoon
-            </button>
+          )}
+          <div className="relative z-10 flex flex-col items-center gap-3">
+            <Loader2 className="h-9 w-9 text-[#E0B44C] animate-spin" />
+            <p className="text-sm font-medium text-[#F5EFE6]">
+              Filmrol laden...
+            </p>
           </div>
         </div>
       );
     }
 
+    if (playback.status === 'ready' && activeEpisode) {
+      return (
+        <div className="relative w-full h-full bg-black">
+          <video
+            ref={videoRef}
+            key={activePlaybackKey}
+            src={isMultiSourceWikimedia ? undefined : activeSingleStream?.url}
+            poster={cartoon.thumbnailUrl || undefined}
+            controls
+            playsInline
+            autoPlay
+            preload="metadata"
+            onLoadedData={() => setIsBuffering(false)}
+            onCanPlay={() => setIsBuffering(false)}
+            onWaiting={() => setIsBuffering(true)}
+            onPlaying={() => {
+              setIsBuffering(false);
+              setNeedsTapToPlay(false);
+              onPlayStateChange(true);
+            }}
+            onPlay={() => {
+              setNeedsTapToPlay(false);
+              onPlayStateChange(true);
+            }}
+            onPause={() => onPlayStateChange(false)}
+            onEnded={handleNativeVideoEnded}
+            onError={handleNativeVideoError}
+            className="w-full h-full bg-black object-contain"
+            aria-label={cartoon.title}
+          >
+            {isMultiSourceWikimedia &&
+              activeEpisode.streams.map((stream) => (
+                <source key={stream.url} src={stream.url} type={stream.type} />
+              ))}
+          </video>
+
+          {isBuffering && !needsTapToPlay && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25">
+              <Loader2 className="h-9 w-9 text-[#E0B44C] animate-spin drop-shadow" />
+            </div>
+          )}
+
+          {needsTapToPlay && (
+            <button
+              type="button"
+              onClick={handleManualVideoPlay}
+              className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/55 hover:bg-black/45 transition-colors cursor-pointer"
+              aria-label={`Start ${cartoon.title}`}
+            >
+              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#E0B44C] text-[#120E10] shadow-[0_8px_32px_rgba(0,0,0,0.65)]">
+                <Play className="h-7 w-7 fill-current ml-0.5" />
+              </span>
+              <span className="px-3.5 py-1.5 rounded-md bg-black/75 border border-[#E0B44C]/35 text-xs sm:text-sm font-semibold text-[#F5EFE6]">
+                Tik om af te spelen
+              </span>
+            </button>
+          )}
+        </div>
+      );
+    }
+
+    // Open fallback iframe embed (Internet Archive or PeerTube)
     return (
       <iframe
-        key={`${activeSource.platform}-${activeSource.videoId}-${dailymotionPlayerId}`}
-        src={dmEmbedUrl}
+        key={`embed-${activeSource.platform}-${activeSource.videoId}`}
+        src={getFallbackEmbedUrl(activeSource)}
         title={cartoon.title}
         className="w-full h-full border-0 bg-black"
-        allow="autoplay; fullscreen; picture-in-picture; encrypted-media; web-share"
+        allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
         allowFullScreen
         referrerPolicy="strict-origin-when-cross-origin"
       />
@@ -896,45 +772,28 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {/* Multi-episode selector for Internet Archive collections */}
-            {activeSource?.platform === 'internet_archive' &&
-              iaState.status === 'ready' &&
-              iaState.episodes.length > 1 && (
-                <label className="inline-flex items-center gap-1.5 text-xs text-[#B7A99C]">
-                  <span className="hidden sm:inline">Aflevering:</span>
-                  <select
-                    aria-label="Kies aflevering"
-                    value={iaState.activeEpisodeIndex}
-                    onChange={(e) =>
-                      setIaState((prev) => ({
-                        ...prev,
-                        activeEpisodeIndex: Number(e.target.value),
-                        activeVariantIndex: 0,
-                      }))
-                    }
-                    className="max-w-[200px] sm:max-w-[240px] truncate px-2.5 py-1.5 rounded-md bg-[#0E0B0C] border border-[#E0B44C]/25 text-xs text-[#F5EFE6] focus:outline-none focus:border-[#E0B44C]"
-                  >
-                    {iaState.episodes.map((ep, idx) => (
-                      <option key={ep.key} value={idx}>
-                        {idx + 1}. {ep.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-
-            {/* Direct escape link if a browser/adblocker blocks Dailymotion embed */}
-            {cartoon && activeSource?.platform === 'dailymotion' && (
-              <a
-                href={`https://www.dailymotion.com/video/${encodeURIComponent(
-                  activeSource.videoId
-                )}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#221A1D] border border-[#E0B44C]/20 text-xs font-medium text-[#D6C9BC] hover:text-[#F5EFE6] hover:border-[#E0B44C]/45 transition-colors whitespace-nowrap shrink-0"
-              >
-                <ExternalLink className="h-3.5 w-3.5 text-[#E0B44C]" />
-                Open op Dailymotion
-              </a>
+            {playback.status === 'ready' && playback.episodes.length > 1 && (
+              <label className="inline-flex items-center gap-1.5 text-xs text-[#B7A99C]">
+                <span className="hidden sm:inline">Aflevering:</span>
+                <select
+                  aria-label="Kies aflevering"
+                  value={playback.activeEpisodeIndex}
+                  onChange={(e) =>
+                    setPlayback((prev) => ({
+                      ...prev,
+                      activeEpisodeIndex: Number(e.target.value),
+                      activeVariantIndex: 0,
+                    }))
+                  }
+                  className="max-w-[200px] sm:max-w-[240px] truncate px-2.5 py-1.5 rounded-md bg-[#0E0B0C] border border-[#E0B44C]/25 text-xs text-[#F5EFE6] focus:outline-none focus:border-[#E0B44C]"
+                >
+                  {playback.episodes.map((ep, idx) => (
+                    <option key={ep.key} value={idx}>
+                      {idx + 1}. {ep.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
 
             {/* Switch Source Control when multiple sources exist */}

@@ -4,20 +4,16 @@ import { VideoPlayer } from './components/VideoPlayer';
 import { CatalogDrawer, DrawerTab } from './components/CatalogDrawer';
 import { SettingsModal } from './components/SettingsModal';
 import { fetchArchiveCartoons } from './services/archiveService';
-import { fetchDailymotionCartoons } from './services/dailymotionService';
-import { fetchYouTubeCartoons } from './services/youtubeService';
+import { fetchWikimediaCartoons } from './services/wikimediaService';
+import { fetchPeertubeCartoons } from './services/peertubeService';
 import { getPreferredSource, mergeCartoons } from './services/dedupeService';
 import {
   clearCatalog,
-  getEffectiveDailymotionPlayerId,
-  getEffectiveYouTubeApiKey,
   loadCatalog,
   loadFavorites,
   loadPlaylist,
   saveCatalog,
   saveFavorites,
-  saveLocalDailymotionPlayerIdOverride,
-  saveLocalYouTubeKeyOverride,
   savePlaylist,
 } from './services/storageService';
 import {
@@ -33,8 +29,8 @@ const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 
 const INITIAL_PROGRESS: SourceProgress[] = [
   { platform: 'internet_archive', label: 'Internet Archive', status: 'idle', count: 0 },
-  { platform: 'dailymotion', label: 'Dailymotion', status: 'idle', count: 0 },
-  { platform: 'youtube', label: 'YouTube', status: 'idle', count: 0 },
+  { platform: 'wikimedia', label: 'Wikimedia', status: 'idle', count: 0 },
+  { platform: 'peertube', label: 'PeerTube', status: 'idle', count: 0 },
 ];
 
 export default function App() {
@@ -56,9 +52,6 @@ export default function App() {
 
   const [isIndexing, setIsIndexing] = useState<boolean>(false);
   const [sourceProgress, setSourceProgress] = useState<SourceProgress[]>(INITIAL_PROGRESS);
-  const [dailymotionPlayerId, setDailymotionPlayerId] = useState<string>(() =>
-    getEffectiveDailymotionPlayerId()
-  );
 
   const [filters, setFilters] = useState<FilterState>({
     search: '',
@@ -93,25 +86,10 @@ export default function App() {
       indexingLockRef.current = true;
       setIsIndexing(true);
 
-      const ytKey = getEffectiveYouTubeApiKey();
-      const dmPlayerId = getEffectiveDailymotionPlayerId();
-
       setSourceProgress([
         { platform: 'internet_archive', label: 'Internet Archive', status: 'loading', count: 0 },
-        {
-          platform: 'dailymotion',
-          label: 'Dailymotion',
-          status: dmPlayerId ? 'loading' : 'skipped',
-          count: 0,
-          message: dmPlayerId ? undefined : 'Player ID vereist (zie Instellingen)',
-        },
-        {
-          platform: 'youtube',
-          label: 'YouTube',
-          status: ytKey ? 'loading' : 'skipped',
-          count: 0,
-          message: ytKey ? undefined : 'Geen API-sleutel ingesteld',
-        },
+        { platform: 'wikimedia', label: 'Wikimedia', status: 'loading', count: 0 },
+        { platform: 'peertube', label: 'PeerTube', status: 'loading', count: 0 },
       ]);
 
       const collected: RawCartoonEntry[] = [];
@@ -140,75 +118,55 @@ export default function App() {
           });
         });
 
-      const dailymotionTask = dmPlayerId
-        ? fetchDailymotionCartoons(dmPlayerId)
-            .then((res) => {
-              if (res.skipped) {
-                updateProgressItem('dailymotion', {
-                  status: 'skipped',
-                  count: 0,
-                  message: 'Player ID vereist (zie Instellingen)',
-                });
-                return;
-              }
-              collected.push(...res.items);
-              if (res.items.length === 0 && res.errors.length > 0) {
-                updateProgressItem('dailymotion', {
-                  status: 'error',
-                  count: 0,
-                  message: 'Onbereikbaar',
-                });
-              } else {
-                updateProgressItem('dailymotion', {
-                  status: 'done',
-                  count: res.items.length,
-                });
-              }
-            })
-            .catch(() => {
-              updateProgressItem('dailymotion', {
-                status: 'error',
-                count: 0,
-                message: 'Verbindingsfout',
-              });
-            })
-        : Promise.resolve();
+      const wikimediaTask = fetchWikimediaCartoons()
+        .then((res) => {
+          collected.push(...res.items);
+          if (res.items.length === 0 && res.errors.length > 0) {
+            updateProgressItem('wikimedia', {
+              status: 'error',
+              count: 0,
+              message: 'Onbereikbaar',
+            });
+          } else {
+            updateProgressItem('wikimedia', {
+              status: 'done',
+              count: res.items.length,
+            });
+          }
+        })
+        .catch(() => {
+          updateProgressItem('wikimedia', {
+            status: 'error',
+            count: 0,
+            message: 'Verbindingsfout',
+          });
+        });
 
-      const youtubeTask = ytKey
-        ? fetchYouTubeCartoons(ytKey)
-            .then((res) => {
-              if (res.skipped) {
-                updateProgressItem('youtube', {
-                  status: 'skipped',
-                  count: 0,
-                  message: 'Geen API-sleutel ingesteld',
-                });
-                return;
-              }
-              collected.push(...res.items);
-              if (res.items.length === 0 && res.errors.length > 0) {
-                updateProgressItem('youtube', {
-                  status: 'error',
-                  count: 0,
-                  message: res.errors[0],
-                });
-              } else {
-                updateProgressItem('youtube', {
-                  status: 'done',
-                  count: res.items.length,
-                });
-              }
-            })
-            .catch(() => {
-              updateProgressItem('youtube', {
-                status: 'error',
-                count: 0,
-                message: 'YouTube API-fout',
-              });
-            })
-        : Promise.resolve();
+      const peertubeTask = fetchPeertubeCartoons()
+        .then((res) => {
+          collected.push(...res.items);
+          if (res.items.length === 0 && res.errors.length > 0) {
+            updateProgressItem('peertube', {
+              status: 'error',
+              count: 0,
+              message: 'Onbereikbaar',
+            });
+          } else {
+            updateProgressItem('peertube', {
+              status: 'done',
+              count: res.items.length,
+            });
+          }
+        })
+        .catch(() => {
+          updateProgressItem('peertube', {
+            status: 'error',
+            count: 0,
+            message: 'Verbindingsfout',
+          });
+        });
 
-      await Promise.all([archiveTask, dailymotionTask, youtubeTask]);
+      await Promise.all([archiveTask, wikimediaTask, peertubeTask]);
 
       const currentList = baseCartoons ?? cartoonsRef.current;
       const merged = mergeCartoons(currentList, collected);
@@ -466,42 +424,6 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleToggleFullscreen, isTheaterFullscreen, isSettingsOpen, isDrawerOpen]);
 
-  const handleSaveYouTubeKey = useCallback(
-    (key: string) => {
-      saveLocalYouTubeKeyOverride(key);
-      // Re-index if a new key was provided
-      if (key.trim().length > 0) {
-        runIndexUpdate();
-      }
-    },
-    [runIndexUpdate]
-  );
-
-  const handleSaveDailymotionPlayerId = useCallback(
-    (playerId: string) => {
-      saveLocalDailymotionPlayerIdOverride(playerId);
-      const effectiveId = getEffectiveDailymotionPlayerId();
-      setDailymotionPlayerId(effectiveId);
-
-      if (effectiveId) {
-        runIndexUpdate();
-      } else {
-        // Strip Dailymotion sources when Player ID is removed so no Forbidden items remain
-        const cleaned = cartoonsRef.current
-          .map((item) => {
-            const remaining = item.sources.filter(
-              (s) => s.platform !== 'dailymotion'
-            );
-            return remaining.length > 0 ? { ...item, sources: remaining } : null;
-          })
-          .filter((item): item is CartoonItem => item !== null);
-        setCartoons(cleaned);
-        saveCatalog(cleaned, lastUpdated || Date.now()).catch(() => {});
-      }
-    },
-    [runIndexUpdate, lastUpdated]
-  );
-
   const handleClearCache = useCallback(async () => {
     await clearCatalog();
     setCartoons([]);
@@ -553,7 +475,6 @@ export default function App() {
         setActiveSource(fallbackSource);
         setIsPlaying(true);
       } else {
-        // No playable source left on this cartoon — jump straight to another playable one
         handleNextCartoon();
       }
     },
@@ -589,7 +510,6 @@ export default function App() {
           isMarathonMode={isMarathonMode}
           playlistPosition={playlistPosition}
           catalogCount={cartoons.length}
-          dailymotionPlayerId={dailymotionPlayerId}
           onPlayStateChange={setIsPlaying}
           onSwitchSource={(source) => {
             setActiveSource(source);
@@ -640,8 +560,6 @@ export default function App() {
         lastUpdated={lastUpdated}
         isIndexing={isIndexing}
         onClose={() => setIsSettingsOpen(false)}
-        onSaveYouTubeKey={handleSaveYouTubeKey}
-        onSaveDailymotionPlayerId={handleSaveDailymotionPlayerId}
         onRefreshIndex={() => runIndexUpdate()}
         onClearCache={handleClearCache}
       />

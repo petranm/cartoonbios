@@ -1,16 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Check,
   Database,
-  KeyRound,
+  Globe,
   RefreshCw,
   Trash2,
-  Tv,
   X,
 } from 'lucide-react';
 import {
-  getLocalDailymotionPlayerIdOverride,
-  getLocalYouTubeKeyOverride,
   getStorageMode,
   isFirebaseConfigured,
 } from '../services/storageService';
@@ -21,8 +17,6 @@ interface SettingsModalProps {
   lastUpdated: number;
   isIndexing: boolean;
   onClose: () => void;
-  onSaveYouTubeKey: (key: string) => void;
-  onSaveDailymotionPlayerId: (playerId: string) => void;
   onRefreshIndex: () => void;
   onClearCache: () => void;
 }
@@ -33,34 +27,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   lastUpdated,
   isIndexing,
   onClose,
-  onSaveYouTubeKey,
-  onSaveDailymotionPlayerId,
   onRefreshIndex,
   onClearCache,
 }) => {
-  const [ytKeyInput, setYtKeyInput] = useState('');
-  const [dmPlayerIdInput, setDmPlayerIdInput] = useState('');
-  const [savedNotice, setSavedNotice] = useState(false);
-  const [savedDmNotice, setSavedDmNotice] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
 
-  const hasEnvYtKey = Boolean(
-    typeof import.meta.env.VITE_YOUTUBE_API_KEY === 'string' &&
-      import.meta.env.VITE_YOUTUBE_API_KEY.trim().length > 0
-  );
-  const hasEnvDmPlayerId = Boolean(
-    typeof import.meta.env.VITE_DAILYMOTION_PLAYER_ID === 'string' &&
-      import.meta.env.VITE_DAILYMOTION_PLAYER_ID.trim().length > 0
-  );
   const firebaseActive = isFirebaseConfigured();
   const storageMode = getStorageMode();
 
   useEffect(() => {
     if (isOpen) {
-      setYtKeyInput(getLocalYouTubeKeyOverride());
-      setDmPlayerIdInput(getLocalDailymotionPlayerIdOverride());
-      setSavedNotice(false);
-      setSavedDmNotice(false);
       setConfirmClear(false);
     }
   }, [isOpen]);
@@ -77,20 +53,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           minute: '2-digit',
         }).format(new Date(lastUpdated))
       : 'Nog niet geïndexeerd';
-
-  const handleSaveYt = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSaveYouTubeKey(ytKeyInput);
-    setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 2500);
-  };
-
-  const handleSaveDm = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSaveDailymotionPlayerId(dmPlayerIdInput);
-    setSavedDmNotice(true);
-    setTimeout(() => setSavedDmNotice(false), 2500);
-  };
 
   return (
     <div
@@ -119,124 +81,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         <div className="p-6 space-y-6 overflow-y-auto overscroll-contain">
-          {/* YouTube API Key Form */}
-          <form onSubmit={handleSaveYt} className="space-y-3">
+          {/* Open Sources Overview */}
+          <div className="space-y-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-[#F5EFE6]">
-              <KeyRound className="h-4 w-4 text-[#E0B44C]" />
-              <span>YouTube Data API v3-sleutel (optioneel)</span>
+              <Globe className="h-4 w-4 text-[#E0B44C]" />
+              <span>Open videobronnen (zonder API-sleutel)</span>
             </div>
 
-            <p className="text-xs text-[#B7A99C] leading-relaxed">
-              Zonder API-sleutel slaat het theater YouTube geruisloos over.{' '}
-              {hasEnvYtKey
-                ? 'Er is al een sleutel via VITE_YOUTUBE_API_KEY ingesteld; je kunt die hier lokaal overschrijven.'
-                : 'Vul hier een sleutel in om ook YouTube-klassiekers mee te indexeren (lokaal opgeslagen in je browser).'}
-            </p>
-
-            <input
-              type="password"
-              value={ytKeyInput}
-              onChange={(e) => setYtKeyInput(e.target.value)}
-              placeholder={
-                hasEnvYtKey
-                  ? 'Overschrijf omgevingsvariabele (optioneel)...'
-                  : 'Plak je YouTube Data API v3-sleutel...'
-              }
-              className="w-full px-3.5 py-2.5 rounded-md bg-[#0B090A] border border-[#E0B44C]/25 text-sm text-[#F5EFE6] placeholder:text-[#7E7268] focus:outline-none focus:border-[#E0B44C]"
-              autoComplete="off"
-            />
-
-            <div className="flex items-center justify-between gap-3">
-              <button
-                type="submit"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#E0B44C] text-[#120E10] text-xs font-semibold hover:bg-[#ebbf5e] transition-colors cursor-pointer"
-              >
-                {savedNotice ? (
-                  <>
-                    <Check className="h-3.5 w-3.5" />
-                    Sleutel opgeslagen
-                  </>
-                ) : (
-                  'Sleutel opslaan'
-                )}
-              </button>
-
-              {ytKeyInput && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setYtKeyInput('');
-                    onSaveYouTubeKey('');
-                    setSavedNotice(true);
-                  }}
-                  className="text-xs text-[#B7A99C] hover:text-[#F5EFE6] transition-colors cursor-pointer"
-                >
-                  Lokale sleutel wissen
-                </button>
-              )}
+            <div className="rounded-md bg-[#0E0B0C] border border-white/10 p-3.5 space-y-2.5 text-xs">
+              <div className="flex items-start justify-between gap-4">
+                <span className="font-medium text-[#F5EFE6]">Internet Archive</span>
+                <span className="text-[#B7A99C] text-right">
+                  Directe HTML5 MP4-streams uit het publieke filmarchief
+                </span>
+              </div>
+              <div className="flex items-start justify-between gap-4 pt-2 border-t border-white/8">
+                <span className="font-medium text-[#F5EFE6]">Wikimedia Commons</span>
+                <span className="text-[#B7A99C] text-right">
+                  Publiek domein klassiekers (o.a. Steamboat Willie, Betty Boop, Superman)
+                </span>
+              </div>
+              <div className="flex items-start justify-between gap-4 pt-2 border-t border-white/8">
+                <span className="font-medium text-[#F5EFE6]">PeerTube</span>
+                <span className="text-[#B7A99C] text-right">
+                  Open Fediverse-videonetwerk via SepiaSearch, zonder login of sleutels
+                </span>
+              </div>
             </div>
-          </form>
-
-          {/* Dailymotion Player ID Form */}
-          <form
-            onSubmit={handleSaveDm}
-            className="pt-5 border-t border-white/10 space-y-3"
-          >
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#F5EFE6]">
-              <Tv className="h-4 w-4 text-[#E0B44C]" />
-              <span>Dailymotion Player ID (optioneel)</span>
-            </div>
-
-            <p className="text-xs text-[#B7A99C] leading-relaxed">
-              Dailymotion vereist een eigen Player ID uit Dailymotion Studio om embeds zonder &ldquo;Forbidden&rdquo;-melding af te spelen. Zonder Player ID worden uitsluitend direct afspeelbare Internet Archive-klassiekers gebruikt.{' '}
-              {hasEnvDmPlayerId
-                ? 'Er is al een Player ID via VITE_DAILYMOTION_PLAYER_ID ingesteld.'
-                : ''}
-            </p>
-
-            <input
-              type="text"
-              value={dmPlayerIdInput}
-              onChange={(e) => setDmPlayerIdInput(e.target.value)}
-              placeholder={
-                hasEnvDmPlayerId
-                  ? 'Overschrijf omgevingsvariabele (optioneel)...'
-                  : 'Bijv. x8lr5 (uit Dailymotion Studio)...'
-              }
-              className="w-full px-3.5 py-2.5 rounded-md bg-[#0B090A] border border-[#E0B44C]/25 text-sm text-[#F5EFE6] placeholder:text-[#7E7268] focus:outline-none focus:border-[#E0B44C]"
-              autoComplete="off"
-            />
-
-            <div className="flex items-center justify-between gap-3">
-              <button
-                type="submit"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#E0B44C] text-[#120E10] text-xs font-semibold hover:bg-[#ebbf5e] transition-colors cursor-pointer"
-              >
-                {savedDmNotice ? (
-                  <>
-                    <Check className="h-3.5 w-3.5" />
-                    Player ID opgeslagen
-                  </>
-                ) : (
-                  'Player ID opslaan'
-                )}
-              </button>
-
-              {dmPlayerIdInput && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDmPlayerIdInput('');
-                    onSaveDailymotionPlayerId('');
-                    setSavedDmNotice(true);
-                  }}
-                  className="text-xs text-[#B7A99C] hover:text-[#F5EFE6] transition-colors cursor-pointer"
-                >
-                  Player ID wissen
-                </button>
-              )}
-            </div>
-          </form>
+          </div>
 
           {/* Database & Index Info */}
           <div className="pt-5 border-t border-white/10 space-y-3">
@@ -267,7 +139,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </span>
               </div>
               <div className="flex items-center justify-between gap-4">
-                <span className="text-[#B7A99C]">Persoonlijke favorieten</span>
+                <span className="text-[#B7A99C]">Favorieten &amp; afspeellijst</span>
                 <span className="text-[#D6C9BC]">Lokaal in browser</span>
               </div>
             </div>
