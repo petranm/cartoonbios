@@ -506,6 +506,7 @@ export default function App() {
           cartoon={selectedCartoon}
           activeSource={activeSource}
           isPlaying={isPlaying}
+          curtainsOpen={isPlaying && !isDrawerOpen}
           isTheaterFullscreen={isTheaterFullscreen}
           isMarathonMode={isMarathonMode}
           playlistPosition={playlistPosition}

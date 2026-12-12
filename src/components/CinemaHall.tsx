@@ -1,5 +1,5 @@
 import React from 'react';
-import { Clapperboard, Heart, Settings, Shuffle } from 'lucide-react';
+import { Clapperboard, Heart, ListVideo, Settings, Shuffle } from 'lucide-react';
 
 interface CinemaHallProps {
   isPlaying: boolean;
@@ -30,32 +30,31 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
   onToggleMarathon,
   children,
 }) => {
-  // Lights dim & curtains open when a cartoon plays AND the catalog drawer is closed
+  // Lights dim smoothly when a cartoon plays AND the catalog drawer is closed
   const lightsDimmed = isPlaying && !isDrawerOpen && !isTheaterFullscreen;
-  const curtainsOpen = isPlaying && !isDrawerOpen;
 
   return (
     <div
       className={
         isTheaterFullscreen
           ? 'min-h-screen bg-black'
-          : 'relative min-h-screen flex flex-col bg-[#0B090A] text-[#F5EFE6] overflow-hidden'
+          : 'relative min-h-[100dvh] flex flex-col bg-[#0B090A] text-[#F5EFE6] overflow-x-hidden'
       }
     >
-      {/* Top 3-Zone Header Bar */}
+      {/* Top 3-Zone Header Bar (fits cleanly on 360px+ mobile screens without clipping) */}
       {!isTheaterFullscreen && (
         <header
           className={`relative z-30 border-b border-[#E0B44C]/15 bg-[#110D0E]/95 backdrop-blur-sm lights-transition transition-opacity duration-700 ${
             lightsDimmed ? 'opacity-35 hover:opacity-100' : 'opacity-100'
           }`}
         >
-          <div className="mx-auto max-w-[1320px] px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
-            {/* Zone 1: Single-element Brand Title */}
-            <span className="font-display text-lg sm:text-xl font-bold tracking-tight text-[#F5EFE6] whitespace-nowrap shrink-0">
+          <div className="mx-auto max-w-[1320px] px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-6">
+            {/* Zone 1: Brand Title (shrinkable on narrow mobile screens) */}
+            <span className="font-display text-[15px] sm:text-xl font-bold tracking-tight text-[#F5EFE6] truncate min-w-0">
               Het Klassieke Cartoon Theater
             </span>
 
-            {/* Zone 2: Concise single-line actions */}
+            {/* Zone 2: Concise single-line actions (desktop) */}
             <nav
               className="hidden md:flex items-center gap-6 text-sm font-medium text-[#D6C9BC]"
               aria-label="Hoofdnavigatie"
@@ -101,19 +100,24 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
             </nav>
 
             {/* Zone 3: Primary Action + Settings Gear */}
-            <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={onToggleDrawer}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#E0B44C] text-[#120E10] text-xs sm:text-sm font-semibold hover:bg-[#ebbf5e] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 rounded-md bg-[#E0B44C] text-[#120E10] text-xs sm:text-sm font-semibold hover:bg-[#ebbf5e] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Clapperboard className="h-4 w-4" />
-                {isDrawerOpen ? 'Sluit gids' : 'Kies cartoon'}
+                <Clapperboard className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+                <span className="sm:hidden">
+                  {isDrawerOpen ? 'Sluit' : 'Programma'}
+                </span>
+                <span className="hidden sm:inline">
+                  {isDrawerOpen ? 'Sluit gids' : 'Kies cartoon'}
+                </span>
               </button>
               <button
                 type="button"
                 onClick={onOpenSettings}
-                className="p-2 rounded-md border border-[#E0B44C]/25 bg-[#191315] text-[#D6C9BC] hover:text-[#E0B44C] hover:border-[#E0B44C]/50 transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-[40px] p-2 rounded-md border border-[#E0B44C]/25 bg-[#191315] text-[#D6C9BC] hover:text-[#E0B44C] hover:border-[#E0B44C]/50 transition-colors shrink-0 cursor-pointer"
                 aria-label="Instellingen"
                 title="Instellingen"
               >
@@ -156,79 +160,42 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
           </div>
         )}
 
-        {/* Screen Stage with Red Velvet Curtains */}
+        {/* Screen Stage Container */}
         <div
           className={
             isTheaterFullscreen
               ? ''
-              : 'relative z-20 w-full max-w-[1260px] mx-auto px-3 sm:px-8 pt-6 pb-8'
+              : 'relative z-20 w-full max-w-[1260px] mx-auto px-3 sm:px-8 pt-3.5 sm:pt-6 pb-4 sm:pb-8'
           }
         >
-          <div
-            className={
-              isTheaterFullscreen
-                ? ''
-                : 'relative rounded-lg overflow-hidden bg-[#0E0A0B] border border-[#E0B44C]/18 shadow-[0_24px_80px_rgba(0,0,0,0.85)]'
-            }
-          >
-            {/* Top Velvet Valance */}
-            {!isTheaterFullscreen && (
-              <div
-                aria-hidden="true"
-                className="relative z-30 h-5 sm:h-7 w-full velvet-valance border-b border-[#E0B44C]/25"
-              />
-            )}
-
-            {/* Screen + Side Velvet Curtains */}
-            <div
-              className={
-                isTheaterFullscreen
-                  ? ''
-                  : 'relative px-4 sm:px-14 md:px-20 py-4 sm:py-6'
-              }
-            >
-              {/* Left Velvet Curtain */}
-              {!isTheaterFullscreen && (
-                <div
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute top-0 bottom-0 left-0 w-16 sm:w-28 md:w-36 z-20 velvet-curtain-left curtain-transition transition-transform duration-700 ease-out ${
-                    curtainsOpen ? '-translate-x-[68%]' : 'translate-x-0'
-                  }`}
-                />
-              )}
-
-              {/* Right Velvet Curtain */}
-              {!isTheaterFullscreen && (
-                <div
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute top-0 bottom-0 right-0 w-16 sm:w-28 md:w-36 z-20 velvet-curtain-right curtain-transition transition-transform duration-700 ease-out ${
-                    curtainsOpen ? 'translate-x-[68%]' : 'translate-x-0'
-                  }`}
-                />
-              )}
-
-              {/* Central Silver Screen & Video Player */}
-              <div className={isTheaterFullscreen ? '' : 'relative z-10'}>
-                {children}
-              </div>
-            </div>
+          {/* Central Silver Screen & Video Player (keeps constant React depth across fullscreen toggle) */}
+          <div className={isTheaterFullscreen ? '' : 'relative z-10'}>
+            {children}
           </div>
 
           {/* Mobile Quick Controls Bar */}
           {!isTheaterFullscreen && (
-            <div className="mt-3 flex md:hidden items-center justify-center gap-2">
+            <div className="mt-3 flex md:hidden flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
                 onClick={onPlayRandom}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#191315] border border-[#E0B44C]/25 text-xs font-medium text-[#F5EFE6] cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-md bg-[#191315] border border-[#E0B44C]/25 text-xs font-medium text-[#F5EFE6] cursor-pointer"
               >
                 <Shuffle className="h-3.5 w-3.5 text-[#E0B44C]" />
                 Willekeurig
               </button>
               <button
                 type="button"
+                onClick={onOpenPlaylist}
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-md bg-[#191315] border border-[#E0B44C]/25 text-xs font-medium text-[#F5EFE6] cursor-pointer"
+              >
+                <ListVideo className="h-3.5 w-3.5 text-[#E0B44C]" />
+                <span className="font-mono-nums">Lijst ({playlistCount})</span>
+              </button>
+              <button
+                type="button"
                 onClick={onToggleMarathon}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-md border text-xs font-medium cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-md border text-xs font-medium cursor-pointer ${
                   isMarathonMode
                     ? 'bg-[#E0B44C]/15 border-[#E0B44C] text-[#E0B44C]'
                     : 'bg-[#191315] border-[#E0B44C]/25 text-[#D6C9BC]'
@@ -252,10 +219,10 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
               viewBox="0 0 1440 112"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
-              className="w-full h-16 sm:h-24 block"
+              className="w-full h-14 sm:h-24 block"
               preserveAspectRatio="none"
             >
-              {/* Back Row of Seats (slightly higher, darker) */}
+              {/* Back Row of Seats */}
               <g fill="#1A0C10" stroke="#4D1924" strokeWidth="1">
                 {Array.from({ length: 18 }).map((_, i) => {
                   const x = 35 + i * 77;
@@ -267,7 +234,7 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
                   );
                 })}
               </g>
-              {/* Front Row of Seats (staggered foreground, deeper silhouette) */}
+              {/* Front Row of Seats */}
               <g fill="#0E0608" stroke="#6B1D2B" strokeWidth="1.2">
                 {Array.from({ length: 16 }).map((_, i) => {
                   const x = 15 + i * 89;

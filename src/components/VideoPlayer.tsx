@@ -45,6 +45,7 @@ interface VideoPlayerProps {
   cartoon: CartoonItem | null;
   activeSource: CartoonSource | null;
   isPlaying: boolean;
+  curtainsOpen: boolean;
   isTheaterFullscreen: boolean;
   isMarathonMode: boolean;
   playlistPosition: { index: number; total: number } | null;
@@ -177,6 +178,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   cartoon,
   activeSource,
   isPlaying,
+  curtainsOpen,
   isTheaterFullscreen,
   isMarathonMode,
   playlistPosition,
@@ -551,36 +553,36 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       }
 
       return (
-        /* Classic Cinema Idle Screen */
-        <div className="relative w-full h-full flex flex-col items-center justify-center px-6 py-8 text-center bg-[radial-gradient(circle_at_center,#22191c_0%,#0c090a_75%)]">
-          <div className="pointer-events-none absolute inset-4 border border-[#E0B44C]/20 rounded-sm" />
-          <div className="pointer-events-none absolute inset-6 border border-[#E0B44C]/10 rounded-sm" />
+        /* Classic Cinema Idle Screen (responsive height on mobile so text & CTA buttons never clip) */
+        <div className="relative w-full h-full flex flex-col items-center justify-center px-4 py-7 sm:px-8 sm:py-8 text-center bg-[radial-gradient(circle_at_center,#22191c_0%,#0c090a_75%)]">
+          <div className="pointer-events-none absolute inset-2.5 sm:inset-4 border border-[#E0B44C]/20 rounded-sm" />
+          <div className="pointer-events-none absolute inset-4 sm:inset-6 border border-[#E0B44C]/10 rounded-sm" />
 
           <div className="relative z-10 max-w-xl flex flex-col items-center">
-            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-[#E0B44C]/40 bg-[#E0B44C]/10 text-[#E0B44C]">
-              <Film className="h-7 w-7" />
+            <div className="mb-3 sm:mb-4 flex h-11 w-11 sm:h-14 sm:w-14 items-center justify-center rounded-full border border-[#E0B44C]/40 bg-[#E0B44C]/10 text-[#E0B44C]">
+              <Film className="h-5 w-5 sm:h-7 sm:w-7" />
             </div>
 
-            <p className="text-xs tracking-[0.22em] text-[#E0B44C]/90 font-medium mb-2">
+            <p className="text-[11px] sm:text-xs tracking-[0.18em] sm:tracking-[0.22em] text-[#E0B44C]/90 font-medium mb-1.5 sm:mb-2">
               Matinee &amp; Avondvoorstelling
             </p>
 
-            <h2 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold text-[#F5EFE6] tracking-tight text-balance mb-3">
+            <h2 className="font-display text-xl sm:text-3xl md:text-4xl font-bold text-[#F5EFE6] tracking-tight text-balance mb-2.5 sm:mb-3 leading-snug">
               Het doek wacht op de volgende klassieker
             </h2>
 
-            <p className="text-sm sm:text-base text-[#C4B7AA] max-w-md mb-6 leading-relaxed">
+            <p className="text-xs sm:text-base text-[#C4B7AA] max-w-md mb-5 sm:mb-6 leading-relaxed">
               {catalogCount > 0
                 ? `${catalogCount} geïndexeerde tekenfilms uit open archieven staan klaar om af te spelen.`
                 : 'De archieven worden geladen voor jouw nostalgische cartoon-voorstelling.'}
             </p>
 
-            <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 sm:gap-3 w-full sm:w-auto max-w-[260px] sm:max-w-none">
               <button
                 type="button"
                 onClick={onNextCartoon}
                 disabled={catalogCount === 0}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-[#E0B44C] text-[#120E10] text-sm font-semibold hover:bg-[#ebbf5e] disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 sm:px-5 py-2.5 rounded-md bg-[#E0B44C] text-[#120E10] text-xs sm:text-sm font-semibold hover:bg-[#ebbf5e] disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Shuffle className="h-4 w-4" />
                 Willekeurige cartoon
@@ -589,7 +591,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               <button
                 type="button"
                 onClick={onOpenCatalog}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md border border-[#E0B44C]/35 bg-[#1C1618] text-[#F5EFE6] text-sm font-medium hover:bg-[#281F22] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 sm:px-5 py-2.5 rounded-md border border-[#E0B44C]/35 bg-[#1C1618] text-[#F5EFE6] text-xs sm:text-sm font-medium hover:bg-[#281F22] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Tv className="h-4 w-4 text-[#E0B44C]" />
                 Open programma
@@ -697,6 +699,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     );
   };
 
+  const hasActiveMedia = Boolean(cartoon && activeSource);
+
   return (
     <div
       className={
@@ -705,15 +709,65 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           : 'relative w-full flex flex-col'
       }
     >
-      {/* Silver Screen Frame (single persistent mount across normal & fullscreen) */}
+      {/* Velvet Proscenium Box framing ONLY the Silver Screen (never covering the control strip below) */}
       <div
         className={
           isTheaterFullscreen
-            ? 'relative w-full h-full bg-black overflow-hidden'
-            : 'relative w-full aspect-video bg-[#070607] rounded-md overflow-hidden border border-[#E0B44C]/30 shadow-[0_0_70px_rgba(245,239,230,0.08)]'
+            ? 'w-full h-full'
+            : 'relative rounded-lg overflow-hidden bg-[#0E0A0B] border border-[#E0B44C]/18 shadow-[0_24px_80px_rgba(0,0,0,0.85)]'
         }
       >
-        {renderActiveMedia()}
+        {/* Top Velvet Valance */}
+        {!isTheaterFullscreen && (
+          <div
+            aria-hidden="true"
+            className="relative z-30 h-4 sm:h-7 w-full velvet-valance border-b border-[#E0B44C]/25"
+          />
+        )}
+
+        {/* Screen Stage with Side Velvet Curtains */}
+        <div
+          className={
+            isTheaterFullscreen
+              ? 'w-full h-full'
+              : 'relative px-4 sm:px-14 md:px-20 py-3.5 sm:py-6'
+          }
+        >
+          {/* Left Velvet Curtain (flush frame on mobile so zero text/video is hidden) */}
+          {!isTheaterFullscreen && (
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute top-0 bottom-0 left-0 w-4 sm:w-24 md:w-32 z-20 velvet-curtain-left curtain-transition transition-transform duration-700 ease-out ${
+                curtainsOpen ? '-translate-x-[75%]' : 'translate-x-0'
+              }`}
+            />
+          )}
+
+          {/* Right Velvet Curtain */}
+          {!isTheaterFullscreen && (
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute top-0 bottom-0 right-0 w-4 sm:w-24 md:w-32 z-20 velvet-curtain-right curtain-transition transition-transform duration-700 ease-out ${
+                curtainsOpen ? 'translate-x-[75%]' : 'translate-x-0'
+              }`}
+            />
+          )}
+
+          {/* Silver Screen Frame (single persistent mount across normal & fullscreen) */}
+          <div
+            className={
+              isTheaterFullscreen
+                ? 'relative z-10 w-full h-full bg-black overflow-hidden'
+                : `relative z-10 w-full ${
+                    hasActiveMedia
+                      ? 'aspect-video'
+                      : 'min-h-[290px] sm:min-h-0 sm:aspect-video'
+                  } bg-[#070607] rounded-md overflow-hidden border border-[#E0B44C]/30 shadow-[0_0_70px_rgba(245,239,230,0.08)]`
+            }
+          >
+            {renderActiveMedia()}
+          </div>
+        </div>
       </div>
 
       {/* Menu-free fullscreen exit button: hidden until hover/focus on desktop, subtle corner tap on touch */}
@@ -732,9 +786,9 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         </div>
       )}
 
-      {/* Control Strip Directly Below Screen (hidden in Levensgroot webapp mode) */}
+      {/* Control Strip Directly Below Proscenium (always unobstructed on mobile & desktop) */}
       {!isTheaterFullscreen && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-md bg-[#161113]/95 border border-[#E0B44C]/18">
+        <div className="mt-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3 px-3 sm:px-4 py-3 rounded-md bg-[#161113]/95 border border-[#E0B44C]/18">
           <div className="min-w-0 flex-1">
             {cartoon && activeSource ? (
               <div>
@@ -864,11 +918,13 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             <button
               type="button"
               onClick={onToggleFullscreen}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#E0B44C] text-[#120E10] text-xs font-semibold hover:bg-[#ebbf5e] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-md bg-[#E0B44C] text-[#120E10] text-xs font-semibold hover:bg-[#ebbf5e] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               title="Levensgroot / Volledig scherm zonder menu (toets F)"
             >
               <Maximize2 className="h-3.5 w-3.5" />
-              Levensgroot (F)
+              <span>
+                Levensgroot<span className="hidden sm:inline"> (F)</span>
+              </span>
             </button>
           </div>
         </div>
