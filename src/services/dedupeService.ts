@@ -246,13 +246,11 @@ export function mergeCartoons(
     const existingItem = byNormalized.get(norm);
 
     if (existingItem) {
-      const alreadyHasSource = existingItem.sources.some(
-        (s) =>
-          s.platform === raw.source.platform &&
-          s.videoId === raw.source.videoId
+      const alreadyHasPlatform = existingItem.sources.some(
+        (s) => s.platform === raw.source.platform
       );
 
-      const nextSources = alreadyHasSource
+      const nextSources = alreadyHasPlatform
         ? existingItem.sources
         : sortSourcesByPriority([...existingItem.sources, raw.source]);
 
@@ -300,7 +298,10 @@ export function mergeCartoons(
   }
 
   return Array.from(byNormalized.values()).sort((a, b) => {
-    // Prefer items with multiple sources or Internet Archive first, then alphabetical
+    const aHasArchive = a.sources.some((s) => s.platform === 'internet_archive') ? 1 : 0;
+    const bHasArchive = b.sources.some((s) => s.platform === 'internet_archive') ? 1 : 0;
+    if (bHasArchive !== aHasArchive) return bHasArchive - aHasArchive;
+
     const sourceDiff = b.sources.length - a.sources.length;
     if (sourceDiff !== 0) return sourceDiff;
     return a.title.localeCompare(b.title, 'nl');

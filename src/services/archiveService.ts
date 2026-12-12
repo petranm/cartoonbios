@@ -79,8 +79,7 @@ const STUDIO_QUERIES: Array<{ studio: StudioId; query: string; rows: number }> =
 const JUNK_TITLE_PATTERN =
   /\b(soundtrack only|audiobook|pdf|morning news|longplay|gamevideoarchive|recorded vhs|vhs tape|commercials only|podcast)\b/i;
 
-const PLAYABLE_VIDEO_FORMAT_PATTERN =
-  /(mp4|h\.264|mpeg4|webm|ogg video|matroska|h\.265|quicktime)/i;
+const PLAYABLE_VIDEO_FORMAT_PATTERN = /(mp4|h\.264|mpeg4)/i;
 
 const BLOCKED_COLLECTIONS = new Set([
   'inlibrary',
