@@ -40,6 +40,12 @@ const STUDIO_QUERIES: Array<{ studio: StudioId; query: string; rows: number }> =
     rows: 70,
     query: `title:("Private Snafu" OR "Bosko" OR "Sniffles" OR "Duck Dodgers" OR "Wabbit" OR "Animaniacs" OR "Pinky and the Brain" OR "Tiny Toon" OR "Batman The Animated Series" OR "Freakazoid") AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:(Broadcast OR Commercials OR Longplay)`,
   },
+  // Gecureerde Internet Archive multi-aflevering collecties & video-uploads die per ongeluk onder mediatype:texts staan
+  {
+    studio: 'warner',
+    rows: 40,
+    query: `(identifier:("s-01-e-05.-the-booze-hangs-high-bosko-4-hd" OR "merrie-melodies-philip-l-oro-prints" OR "the-looney-tunes-show-season-2-of-2-mkv") OR (title:("Looney Tunes" OR "Merrie Melodies" OR "Bugs Bunny") AND mediatype:texts AND format:("MPEG4" OR "h.264"))) ${RESTRICTED_QUERY_EXCLUSION} NOT title:(Broadcast OR Commercials OR Longplay)`,
+  },
 
   // Fleischer Studios: Betty Boop, Popeye, Superman, Color Classics & co
   {

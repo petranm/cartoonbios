@@ -57,12 +57,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const storageMode = getStorageMode();
 
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen || !curatorEmail || !isCuratorAdmin) {
       setConfirmClear(false);
     }
-  }, [isOpen]);
+  }, [isOpen, curatorEmail, isCuratorAdmin]);
 
   if (!isOpen) return null;
+
+  const canClearCatalog = Boolean(curatorEmail && isCuratorAdmin);
 
   const formatDate = (ts: number) =>
     ts > 0
@@ -226,36 +228,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   : 'Nu controleren & bijwerken'}
               </button>
 
-              {!confirmClear ? (
-                <button
-                  type="button"
-                  onClick={() => setConfirmClear(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs text-[#C93B4B] hover:bg-[#6B0F1A]/20 transition-colors cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Catalogus legen
-                </button>
-              ) : (
-                <div className="flex items-center gap-2">
+              {canClearCatalog &&
+                (!confirmClear ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      onClearCache();
-                      setConfirmClear(false);
-                    }}
-                    className="px-3 py-1.5 rounded bg-[#8C1624] text-xs font-semibold text-[#F5EFE6] hover:bg-[#a61c2d] cursor-pointer"
+                    onClick={() => setConfirmClear(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs text-[#C93B4B] hover:bg-[#6B0F1A]/20 transition-colors cursor-pointer"
                   >
-                    Bevestig legen
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Catalogus legen
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmClear(false)}
-                    className="px-2.5 py-1.5 rounded text-xs text-[#B7A99C] hover:text-[#F5EFE6] cursor-pointer"
-                  >
-                    Annuleer
-                  </button>
-                </div>
-              )}
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClearCache();
+                        setConfirmClear(false);
+                      }}
+                      className="px-3 py-1.5 rounded bg-[#8C1624] text-xs font-semibold text-[#F5EFE6] hover:bg-[#a61c2d] cursor-pointer"
+                    >
+                      Bevestig legen
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClear(false)}
+                      className="px-2.5 py-1.5 rounded text-xs text-[#B7A99C] hover:text-[#F5EFE6] cursor-pointer"
+                    >
+                      Annuleer
+                    </button>
+                  </div>
+                ))}
             </div>
           </div>
 

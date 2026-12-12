@@ -38,25 +38,25 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
       className={
         isTheaterFullscreen
           ? 'min-h-screen bg-black'
-          : 'relative min-h-[100dvh] flex flex-col bg-[#0B090A] text-[#F5EFE6] overflow-x-hidden'
+          : 'relative min-h-[100dvh] [@media(min-width:768px)_and_(min-height:560px)]:h-[100dvh] [@media(min-width:768px)_and_(min-height:560px)]:overflow-hidden flex flex-col bg-[#0B090A] text-[#F5EFE6] overflow-x-hidden'
       }
     >
-      {/* Top 3-Zone Header Bar (fits cleanly on 360px+ mobile screens without clipping) */}
+      {/* Top 3-Zone Header Bar (fits cleanly on 360px+ mobile, tablet & desktop without clipping) */}
       {!isTheaterFullscreen && (
         <header
-          className={`relative z-30 border-b border-[#E0B44C]/15 bg-[#110D0E]/95 backdrop-blur-sm lights-transition transition-opacity duration-700 ${
+          className={`relative z-30 shrink-0 border-b border-[#E0B44C]/15 bg-[#110D0E]/95 backdrop-blur-sm lights-transition transition-opacity duration-700 ${
             lightsDimmed ? 'opacity-35 hover:opacity-100' : 'opacity-100'
           }`}
         >
-          <div className="mx-auto max-w-[1320px] px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-6">
+          <div className="mx-auto max-w-[1320px] px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-5">
             {/* Zone 1: Brand Title (shrinkable on narrow mobile screens) */}
-            <span className="font-display text-[15px] sm:text-xl font-bold tracking-tight text-[#F5EFE6] truncate min-w-0">
+            <span className="font-display text-[15px] sm:text-lg lg:text-xl font-bold tracking-tight text-[#F5EFE6] truncate min-w-0">
               Het Klassieke Cartoon Theater
             </span>
 
-            {/* Zone 2: Concise single-line actions (desktop) */}
+            {/* Zone 2: Concise single-line actions (desktop lg+) */}
             <nav
-              className="hidden md:flex items-center gap-6 text-sm font-medium text-[#D6C9BC]"
+              className="hidden lg:flex items-center gap-5 xl:gap-6 text-sm font-medium text-[#D6C9BC]"
               aria-label="Hoofdnavigatie"
             >
               <button
@@ -117,7 +117,7 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
               <button
                 type="button"
                 onClick={onOpenSettings}
-                className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-[40px] p-2 rounded-md border border-[#E0B44C]/25 bg-[#191315] text-[#D6C9BC] hover:text-[#E0B44C] hover:border-[#E0B44C]/50 transition-colors shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] sm:min-h-[38px] sm:min-w-[38px] p-2 rounded-md border border-[#E0B44C]/25 bg-[#191315] text-[#D6C9BC] hover:text-[#E0B44C] hover:border-[#E0B44C]/50 transition-colors shrink-0 cursor-pointer"
                 aria-label="Instellingen"
                 title="Instellingen"
               >
@@ -133,7 +133,7 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
         className={
           isTheaterFullscreen
             ? ''
-            : 'relative flex-1 flex flex-col items-center justify-between'
+            : 'relative flex-1 min-h-0 flex flex-col items-center justify-between'
         }
       >
         {/* Ambient Hall Light Overlay (dims smoothly during playback) */}
@@ -160,12 +160,12 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
           </div>
         )}
 
-        {/* Screen Stage Container */}
+        {/* Screen Stage Container — adaptively constrained by BOTH viewport width and height so the entire theater fits on one screen */}
         <div
           className={
             isTheaterFullscreen
               ? ''
-              : 'relative z-20 w-full max-w-[1260px] mx-auto px-3 sm:px-8 pt-3.5 sm:pt-6 pb-4 sm:pb-8'
+              : 'relative z-20 w-full mx-auto my-auto px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-3 pb-2 md:max-w-[min(1080px,calc(max(260px,100dvh_-_292px)_*_1.7778_+_160px))] lg:max-w-[min(1260px,calc(max(280px,100dvh_-_244px)_*_1.7778_+_224px))]'
           }
         >
           {/* Central Silver Screen & Video Player (keeps constant React depth across fullscreen toggle) */}
@@ -173,13 +173,13 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
             {children}
           </div>
 
-          {/* Mobile Quick Controls Bar */}
+          {/* Mobile & Tablet Quick Controls Bar */}
           {!isTheaterFullscreen && (
-            <div className="mt-3 flex md:hidden flex-wrap items-center justify-center gap-2">
+            <div className="mt-2.5 flex lg:hidden flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
                 onClick={onPlayRandom}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-md bg-[#191315] border border-[#E0B44C]/25 text-xs font-medium text-[#F5EFE6] cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-md bg-[#191315] border border-[#E0B44C]/25 text-xs font-medium text-[#F5EFE6] cursor-pointer"
               >
                 <Shuffle className="h-3.5 w-3.5 text-[#E0B44C]" />
                 Willekeurig
@@ -187,7 +187,7 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
               <button
                 type="button"
                 onClick={onOpenPlaylist}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-md bg-[#191315] border border-[#E0B44C]/25 text-xs font-medium text-[#F5EFE6] cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-md bg-[#191315] border border-[#E0B44C]/25 text-xs font-medium text-[#F5EFE6] cursor-pointer"
               >
                 <ListVideo className="h-3.5 w-3.5 text-[#E0B44C]" />
                 <span className="font-mono-nums">Lijst ({playlistCount})</span>
@@ -195,7 +195,7 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
               <button
                 type="button"
                 onClick={onToggleMarathon}
-                className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-md border text-xs font-medium cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-md border text-xs font-medium cursor-pointer ${
                   isMarathonMode
                     ? 'bg-[#E0B44C]/15 border-[#E0B44C] text-[#E0B44C]'
                     : 'bg-[#191315] border-[#E0B44C]/25 text-[#D6C9BC]'
@@ -211,7 +211,7 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
         {!isTheaterFullscreen && (
           <div
             aria-hidden="true"
-            className={`pointer-events-none relative z-20 w-full mt-auto pt-2 lights-transition transition-opacity duration-700 ${
+            className={`pointer-events-none relative z-20 shrink-0 w-full mt-auto pt-1 lights-transition transition-opacity duration-700 ${
               lightsDimmed ? 'opacity-20' : 'opacity-85'
             }`}
           >
@@ -219,7 +219,7 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
               viewBox="0 0 1440 112"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
-              className="w-full h-14 sm:h-24 block"
+              className="w-full h-11 sm:h-14 xl:h-16 block"
               preserveAspectRatio="none"
             >
               {/* Back Row of Seats */}

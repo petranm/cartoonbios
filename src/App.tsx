@@ -567,7 +567,8 @@ export default function App() {
   }, [handleToggleFullscreen, isTheaterFullscreen, isSettingsOpen, isDrawerOpen]);
 
   const handleClearCache = useCallback(async () => {
-    await clearCatalog(isCuratorAdminRef.current);
+    if (!isCuratorAdminRef.current) return;
+    await clearCatalog(true);
     setCartoons([]);
     setLastUpdated(0);
     setSyncStats(null);
