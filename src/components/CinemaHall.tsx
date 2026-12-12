@@ -7,7 +7,9 @@ interface CinemaHallProps {
   isTheaterFullscreen: boolean;
   isMarathonMode: boolean;
   favoritesCount: number;
+  playlistCount: number;
   onToggleDrawer: () => void;
+  onOpenPlaylist: () => void;
   onPlayRandom: () => void;
   onOpenSettings: () => void;
   onToggleMarathon: () => void;
@@ -20,7 +22,9 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
   isTheaterFullscreen,
   isMarathonMode,
   favoritesCount,
+  playlistCount,
   onToggleDrawer,
+  onOpenPlaylist,
   onPlayRandom,
   onOpenSettings,
   onToggleMarathon,
@@ -59,6 +63,13 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
               className="hover:text-[#E0B44C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {isDrawerOpen ? 'Verberg programma' : 'Programma'}
+            </button>
+            <button
+              type="button"
+              onClick={onOpenPlaylist}
+              className="hover:text-[#E0B44C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <span className="font-mono-nums">Afspeellijst ({playlistCount})</span>
             </button>
             <button
               type="button"

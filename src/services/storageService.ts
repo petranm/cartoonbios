@@ -10,6 +10,7 @@ import { CartoonItem, CatalogSnapshot } from '../types/cartoon';
 
 const LOCAL_CATALOG_KEY = 'klassiek_cartoon_theater_catalog_v2';
 const LOCAL_FAVORITES_KEY = 'klassiek_cartoon_theater_favorites_v1';
+const LOCAL_PLAYLIST_KEY = 'klassiek_cartoon_theater_playlist_v1';
 const LOCAL_YT_KEY = 'klassiek_cartoon_theater_youtube_key_v1';
 
 const FIRESTORE_COLLECTION = 'cartoon_theater';
@@ -155,6 +156,25 @@ export function loadFavorites(): string[] {
 export function saveFavorites(ids: string[]): void {
   try {
     localStorage.setItem(LOCAL_FAVORITES_KEY, JSON.stringify(ids));
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadPlaylist(): string[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_PLAYLIST_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function savePlaylist(ids: string[]): void {
+  try {
+    localStorage.setItem(LOCAL_PLAYLIST_KEY, JSON.stringify(ids));
   } catch {
     // Ignore
   }

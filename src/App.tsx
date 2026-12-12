@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CinemaHall } from './components/CinemaHall';
 import { VideoPlayer } from './components/VideoPlayer';
-import { CatalogDrawer } from './components/CatalogDrawer';
+import { CatalogDrawer, DrawerTab } from './components/CatalogDrawer';
 import { SettingsModal } from './components/SettingsModal';
 import { fetchArchiveCartoons } from './services/archiveService';
 import { fetchDailymotionCartoons } from './services/dailymotionService';
@@ -12,9 +12,11 @@ import {
   getEffectiveYouTubeApiKey,
   loadCatalog,
   loadFavorites,
+  loadPlaylist,
   saveCatalog,
   saveFavorites,
   saveLocalYouTubeKeyOverride,
+  savePlaylist,
 } from './services/storageService';
 import {
   CartoonItem,
@@ -37,12 +39,15 @@ export default function App() {
   const [cartoons, setCartoons] = useState<CartoonItem[]>([]);
   const [lastUpdated, setLastUpdated] = useState<number>(0);
   const [favorites, setFavorites] = useState<Set<string>>(() => new Set(loadFavorites()));
+  const [playlistIds, setPlaylistIds] = useState<string[]>(() => loadPlaylist());
+  const [isPlaylistActive, setIsPlaylistActive] = useState<boolean>(false);
 
   const [selectedCartoon, setSelectedCartoon] = useState<CartoonItem | null>(null);
   const [activeSource, setActiveSource] = useState<CartoonSource | null>(null);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
 
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
+  const [drawerTab, setDrawerTab] = useState<DrawerTab>('catalog');
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isTheaterFullscreen, setIsTheaterFullscreen] = useState<boolean>(false);
   const [isMarathonMode, setIsMarathonMode] = useState<boolean>(false);
@@ -254,11 +259,30 @@ export default function App() {
     });
   }, [cartoons, filters, favorites]);
 
-  const playCartoon = useCallback((cartoon: CartoonItem) => {
+  const playlistSet = useMemo(() => new Set(playlistIds), [playlistIds]);
+
+  const playlistCartoons = useMemo(() => {
+    const byId = new Map(cartoons.map((c) => [c.id, c]));
+    return playlistIds
+      .map((id) => byId.get(id))
+      .filter((item): item is CartoonItem => Boolean(item));
+  }, [cartoons, playlistIds]);
+
+  const playlistPosition = useMemo(() => {
+    if (!isPlaylistActive || !selectedCartoon || playlistCartoons.length === 0) {
+      return null;
+    }
+    const idx = playlistCartoons.findIndex((c) => c.id === selectedCartoon.id);
+    if (idx === -1) return null;
+    return { index: idx, total: playlistCartoons.length };
+  }, [isPlaylistActive, selectedCartoon, playlistCartoons]);
+
+  const playCartoon = useCallback((cartoon: CartoonItem, fromPlaylist = false) => {
     const preferred = getPreferredSource(cartoon);
     setSelectedCartoon(cartoon);
     setActiveSource(preferred);
     setIsPlaying(true);
+    setIsPlaylistActive(fromPlaylist);
     setIsDrawerOpen(false);
 
     // Record in recent history buffer
@@ -287,8 +311,68 @@ export default function App() {
     }
 
     const chosen = candidates[Math.floor(Math.random() * candidates.length)];
-    playCartoon(chosen);
+    playCartoon(chosen, false);
   }, [filteredCartoons, cartoons, selectedCartoon?.id, playCartoon]);
+
+  const handlePlayPlaylist = useCallback(
+    (startIndex = 0) => {
+      if (playlistCartoons.length === 0) return;
+      const safeIndex = Math.max(0, Math.min(startIndex, playlistCartoons.length - 1));
+      playCartoon(playlistCartoons[safeIndex], true);
+    },
+    [playlistCartoons, playCartoon]
+  );
+
+  const handleNextCartoon = useCallback(() => {
+    if (isPlaylistActive && playlistCartoons.length > 0) {
+      const currentIdx = selectedCartoon
+        ? playlistCartoons.findIndex((c) => c.id === selectedCartoon.id)
+        : -1;
+      const nextIdx =
+        currentIdx === -1 ? 0 : (currentIdx + 1) % playlistCartoons.length;
+      playCartoon(playlistCartoons[nextIdx], true);
+      return;
+    }
+    handlePlayRandom();
+  }, [
+    isPlaylistActive,
+    playlistCartoons,
+    selectedCartoon,
+    playCartoon,
+    handlePlayRandom,
+  ]);
+
+  const handleTogglePlaylistItem = useCallback((cartoonId: string) => {
+    setPlaylistIds((prev) => {
+      const exists = prev.includes(cartoonId);
+      const next = exists
+        ? prev.filter((id) => id !== cartoonId)
+        : [...prev, cartoonId];
+      savePlaylist(next);
+      return next;
+    });
+  }, []);
+
+  const handleMovePlaylistItem = useCallback(
+    (index: number, direction: -1 | 1) => {
+      setPlaylistIds((prev) => {
+        const targetIndex = index + direction;
+        if (targetIndex < 0 || targetIndex >= prev.length) return prev;
+        const next = [...prev];
+        const [moved] = next.splice(index, 1);
+        next.splice(targetIndex, 0, moved);
+        savePlaylist(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleClearPlaylist = useCallback(() => {
+    setPlaylistIds([]);
+    savePlaylist([]);
+    setIsPlaylistActive(false);
+  }, []);
 
   const handleToggleFavorite = useCallback((cartoonId: string) => {
     setFavorites((prev) => {
@@ -383,6 +467,7 @@ export default function App() {
 
   const handleStopPlayback = useCallback(() => {
     setIsPlaying(false);
+    setIsPlaylistActive(false);
     setSelectedCartoon(null);
     setActiveSource(null);
   }, []);
@@ -395,7 +480,15 @@ export default function App() {
         isTheaterFullscreen={isTheaterFullscreen}
         isMarathonMode={isMarathonMode}
         favoritesCount={favorites.size}
-        onToggleDrawer={() => setIsDrawerOpen((prev) => !prev)}
+        playlistCount={playlistCartoons.length}
+        onToggleDrawer={() => {
+          setDrawerTab('catalog');
+          setIsDrawerOpen((prev) => !prev);
+        }}
+        onOpenPlaylist={() => {
+          setDrawerTab('playlist');
+          setIsDrawerOpen(true);
+        }}
         onPlayRandom={handlePlayRandom}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onToggleMarathon={() => setIsMarathonMode((prev) => !prev)}
@@ -406,14 +499,18 @@ export default function App() {
           isPlaying={isPlaying}
           isTheaterFullscreen={isTheaterFullscreen}
           isMarathonMode={isMarathonMode}
+          playlistPosition={playlistPosition}
           catalogCount={cartoons.length}
           onPlayStateChange={setIsPlaying}
           onSwitchSource={(source) => {
             setActiveSource(source);
             setIsPlaying(true);
           }}
-          onNextRandom={handlePlayRandom}
-          onOpenCatalog={() => setIsDrawerOpen(true)}
+          onNextCartoon={handleNextCartoon}
+          onOpenCatalog={() => {
+            setDrawerTab('catalog');
+            setIsDrawerOpen(true);
+          }}
           onToggleFullscreen={handleToggleFullscreen}
           onStop={handleStopPlayback}
         />
@@ -421,8 +518,11 @@ export default function App() {
 
       <CatalogDrawer
         isOpen={isDrawerOpen}
+        activeTab={drawerTab}
         cartoons={cartoons}
         filteredCartoons={filteredCartoons}
+        playlistCartoons={playlistCartoons}
+        playlistIds={playlistSet}
         selectedCartoonId={selectedCartoon?.id ?? null}
         favorites={favorites}
         filters={filters}
@@ -431,9 +531,14 @@ export default function App() {
         sourceProgress={sourceProgress}
         lastUpdated={lastUpdated}
         onClose={() => setIsDrawerOpen(false)}
+        onTabChange={setDrawerTab}
         onFiltersChange={setFilters}
-        onSelectCartoon={playCartoon}
+        onSelectCartoon={(c) => playCartoon(c, false)}
         onToggleFavorite={handleToggleFavorite}
+        onTogglePlaylistItem={handleTogglePlaylistItem}
+        onMovePlaylistItem={handleMovePlaylistItem}
+        onPlayPlaylist={handlePlayPlaylist}
+        onClearPlaylist={handleClearPlaylist}
         onPlayRandom={handlePlayRandom}
         onToggleMarathon={() => setIsMarathonMode((prev) => !prev)}
         onRefreshIndex={() => runIndexUpdate()}

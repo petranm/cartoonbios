@@ -56,10 +56,11 @@ interface VideoPlayerProps {
   isPlaying: boolean;
   isTheaterFullscreen: boolean;
   isMarathonMode: boolean;
+  playlistPosition: { index: number; total: number } | null;
   catalogCount: number;
   onPlayStateChange: (playing: boolean) => void;
   onSwitchSource: (source: CartoonSource) => void;
-  onNextRandom: () => void;
+  onNextCartoon: () => void;
   onOpenCatalog: () => void;
   onToggleFullscreen: () => void;
   onStop: () => void;
@@ -103,26 +104,28 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   isPlaying,
   isTheaterFullscreen,
   isMarathonMode,
+  playlistPosition,
   catalogCount,
   onPlayStateChange,
   onSwitchSource,
-  onNextRandom,
+  onNextCartoon,
   onOpenCatalog,
   onToggleFullscreen,
   onStop,
 }) => {
   const ytContainerRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
-  const marathonRef = useRef(isMarathonMode);
-  const nextRandomRef = useRef(onNextRandom);
+  const shouldAutoAdvance = isMarathonMode || Boolean(playlistPosition);
+  const autoAdvanceRef = useRef(shouldAutoAdvance);
+  const nextCartoonRef = useRef(onNextCartoon);
 
   useEffect(() => {
-    marathonRef.current = isMarathonMode;
-  }, [isMarathonMode]);
+    autoAdvanceRef.current = shouldAutoAdvance;
+  }, [shouldAutoAdvance]);
 
   useEffect(() => {
-    nextRandomRef.current = onNextRandom;
-  }, [onNextRandom]);
+    nextCartoonRef.current = onNextCartoon;
+  }, [onNextCartoon]);
 
   // YouTube IFrame Player API integration
   useEffect(() => {
@@ -184,8 +187,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             } else if (event.data === pausedState) {
               onPlayStateChange(false);
             } else if (event.data === endedState) {
-              if (marathonRef.current) {
-                nextRandomRef.current();
+              if (autoAdvanceRef.current) {
+                nextCartoonRef.current();
               } else {
                 onPlayStateChange(false);
               }
@@ -224,14 +227,71 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           data !== null &&
           (data.event === 'video_end' || data.event === 'end'));
 
-      if (isEnded && marathonRef.current) {
-        nextRandomRef.current();
+      if (isEnded && autoAdvanceRef.current) {
+        nextCartoonRef.current();
       }
     };
 
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
   }, [activeSource]);
+
+  // Menu-free full-bleed webapp/fullscreen experience
+  if (isTheaterFullscreen) {
+    return (
+      <div className="fixed inset-0 z-50 w-screen h-screen bg-black overflow-hidden">
+        {cartoon && activeSource ? (
+          activeSource.platform === 'youtube' ? (
+            <div
+              ref={ytContainerRef}
+              className="w-full h-full bg-black"
+              aria-label={`Videospeler voor ${cartoon.title}`}
+            />
+          ) : (
+            <iframe
+              key={`${activeSource.platform}-${activeSource.videoId}`}
+              src={activeSource.embedUrl}
+              title={cartoon.title}
+              className="w-full h-full border-0 bg-black"
+              allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+              allowFullScreen
+              referrerPolicy="no-referrer"
+            />
+          )
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center px-6 text-center bg-black">
+            <Film className="h-10 w-10 text-[#E0B44C] mb-3" />
+            <p className="text-base font-medium text-[#F5EFE6] mb-4">
+              Geen actieve cartoon geselecteerd
+            </p>
+            <button
+              type="button"
+              onClick={onNextCartoon}
+              disabled={catalogCount === 0}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-[#E0B44C] text-[#120E10] text-sm font-semibold hover:bg-[#ebbf5e] disabled:opacity-40 cursor-pointer"
+            >
+              <Shuffle className="h-4 w-4" />
+              Willekeurige cartoon
+            </button>
+          </div>
+        )}
+
+        {/* Invisible corner exit trigger: only revealed on hover or focus, zero persistent bar */}
+        <div className="group fixed top-0 right-0 z-50 p-3">
+          <button
+            type="button"
+            onClick={onToggleFullscreen}
+            title="Bioscoopzaal tonen (F of Esc)"
+            aria-label="Bioscoopzaal tonen"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-black/75 border border-white/20 text-xs font-medium text-white/90 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 cursor-pointer backdrop-blur-sm"
+          >
+            <Minimize2 className="h-3.5 w-3.5" />
+            Sluit volledig scherm
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -296,7 +356,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
-                  onClick={onNextRandom}
+                  onClick={onNextCartoon}
                   disabled={catalogCount === 0}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-[#E0B44C] text-[#120E10] text-sm font-semibold hover:bg-[#ebbf5e] disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
@@ -319,13 +379,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       </div>
 
       {/* Control Strip Directly Below Screen */}
-      <div
-        className={
-          isTheaterFullscreen
-            ? 'flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3 bg-[#110D0E] border-t border-[#E0B44C]/20'
-            : 'mt-3 flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-md bg-[#161113]/95 border border-[#E0B44C]/18'
-        }
-      >
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-md bg-[#161113]/95 border border-[#E0B44C]/18">
         <div className="min-w-0 flex-1">
           {cartoon && activeSource ? (
             <div>
@@ -344,6 +398,14 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 <span className="text-[#E0B44C]">
                   Bron: {PLATFORM_LABELS[activeSource.platform]}
                 </span>
+                {playlistPosition && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-[#F5EFE6] font-mono-nums">
+                      Afspeellijst {playlistPosition.index + 1}/{playlistPosition.total}
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           ) : (
@@ -387,17 +449,21 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             </div>
           )}
 
-          {/* Next Cartoon (helpful for marathon & non-API embeds) */}
+          {/* Next Cartoon (playlist next or random next) */}
           {cartoon && (
             <button
               type="button"
-              onClick={onNextRandom}
+              onClick={onNextCartoon}
               disabled={catalogCount === 0}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#221A1D] border border-[#E0B44C]/25 text-xs font-medium text-[#F5EFE6] hover:bg-[#2E2327] disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              title="Speel de volgende willekeurige cartoon"
+              title={
+                playlistPosition
+                  ? 'Speel de volgende cartoon uit de afspeellijst'
+                  : 'Speel de volgende willekeurige cartoon'
+              }
             >
               <SkipForward className="h-3.5 w-3.5 text-[#E0B44C]" />
-              Volgende cartoon
+              {playlistPosition ? 'Volgende uit lijst' : 'Volgende cartoon'}
             </button>
           )}
 
@@ -419,19 +485,10 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             type="button"
             onClick={onToggleFullscreen}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#E0B44C] text-[#120E10] text-xs font-semibold hover:bg-[#ebbf5e] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            title="Levensgroot / Volledig scherm (toets F)"
+            title="Levensgroot / Volledig scherm zonder menu (toets F)"
           >
-            {isTheaterFullscreen ? (
-              <>
-                <Minimize2 className="h-3.5 w-3.5" />
-                Bioscoopzaal tonen
-              </>
-            ) : (
-              <>
-                <Maximize2 className="h-3.5 w-3.5" />
-                Levensgroot (F)
-              </>
-            )}
+            <Maximize2 className="h-3.5 w-3.5" />
+            Levensgroot (F)
           </button>
         </div>
       </div>
