@@ -8,13 +8,14 @@ import {
 } from 'firebase/firestore';
 import { CartoonItem, CatalogSnapshot } from '../types/cartoon';
 
-const LOCAL_CATALOG_KEY = 'klassiek_cartoon_theater_catalog_v4';
+const LOCAL_CATALOG_KEY = 'klassiek_cartoon_theater_catalog_v5';
 const LOCAL_FAVORITES_KEY = 'klassiek_cartoon_theater_favorites_v1';
 const LOCAL_PLAYLIST_KEY = 'klassiek_cartoon_theater_playlist_v1';
 const LOCAL_YT_KEY = 'klassiek_cartoon_theater_youtube_key_v1';
+const LOCAL_DM_PLAYER_ID_KEY = 'klassiek_cartoon_theater_dailymotion_player_id_v1';
 
 const FIRESTORE_COLLECTION = 'cartoon_theater';
-const FIRESTORE_DOC_ID = 'catalog_main_v4';
+const FIRESTORE_DOC_ID = 'catalog_main_v5';
 
 let cachedDb: Firestore | null = null;
 let firebaseInitAttempted = false;
@@ -208,6 +209,40 @@ export function saveLocalYouTubeKeyOverride(key: string): void {
       localStorage.removeItem(LOCAL_YT_KEY);
     } else {
       localStorage.setItem(LOCAL_YT_KEY, trimmed);
+    }
+  } catch {
+    // Ignore
+  }
+}
+
+export function getEffectiveDailymotionPlayerId(): string {
+  try {
+    const localId = localStorage.getItem(LOCAL_DM_PLAYER_ID_KEY);
+    if (localId && localId.trim().length > 0) {
+      return localId.trim();
+    }
+  } catch {
+    // Ignore
+  }
+  const envId = import.meta.env.VITE_DAILYMOTION_PLAYER_ID;
+  return typeof envId === 'string' ? envId.trim() : '';
+}
+
+export function getLocalDailymotionPlayerIdOverride(): string {
+  try {
+    return localStorage.getItem(LOCAL_DM_PLAYER_ID_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveLocalDailymotionPlayerIdOverride(playerId: string): void {
+  try {
+    const trimmed = playerId.trim();
+    if (!trimmed) {
+      localStorage.removeItem(LOCAL_DM_PLAYER_ID_KEY);
+    } else {
+      localStorage.setItem(LOCAL_DM_PLAYER_ID_KEY, trimmed);
     }
   } catch {
     // Ignore

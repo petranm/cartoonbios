@@ -43,10 +43,18 @@ function isGeoblocked(geoblocking?: string[]): boolean {
   return false;
 }
 
-export async function fetchDailymotionCartoons(): Promise<{
+export async function fetchDailymotionCartoons(playerId?: string): Promise<{
   items: RawCartoonEntry[];
   errors: string[];
+  skipped: boolean;
 }> {
+  const cleanPlayerId = (playerId || '').trim();
+  // Dailymotion blocks all anonymous geo.dailymotion.com/player.html embeds with HTTP 403 Forbidden.
+  // Only index Dailymotion when a valid Dailymotion Studio Player ID is configured.
+  if (!cleanPlayerId) {
+    return { items: [], errors: [], skipped: true };
+  }
+
   const items: RawCartoonEntry[] = [];
   const errors: string[] = [];
 
@@ -55,7 +63,7 @@ export async function fetchDailymotionCartoons(): Promise<{
       try {
         const url = `https://api.dailymotion.com/videos?search=${encodeURIComponent(
           term
-        )}&fields=id,title,description,thumbnail_240_url,duration,allow_embed,status,private,password_protected,geoblocking,embed_url&flags=no_live&limit=30`;
+        )}&fields=id,title,description,thumbnail_240_url,duration,allow_embed,status,private,password_protected,geoblocking&flags=no_live&limit=30`;
 
         const response = await fetch(url, {
           signal: AbortSignal.timeout(15000),
@@ -85,12 +93,9 @@ export async function fetchDailymotionCartoons(): Promise<{
           }
 
           const thumbnailUrl = video.thumbnail_240_url || '';
-          const embedUrl =
-            video.embed_url && video.embed_url.startsWith('https://')
-              ? video.embed_url
-              : `https://geo.dailymotion.com/player.html?video=${encodeURIComponent(
-                  video.id
-                )}`;
+          const embedUrl = `https://geo.dailymotion.com/player/${encodeURIComponent(
+            cleanPlayerId
+          )}.html?video=${encodeURIComponent(video.id)}`;
 
           items.push({
             title: video.title,
@@ -113,5 +118,5 @@ export async function fetchDailymotionCartoons(): Promise<{
     })
   );
 
-  return { items, errors };
+  return { items, errors, skipped: false };
 }

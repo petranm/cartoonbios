@@ -82,6 +82,7 @@ interface VideoPlayerProps {
   isMarathonMode: boolean;
   playlistPosition: { index: number; total: number } | null;
   catalogCount: number;
+  dailymotionPlayerId: string;
   onPlayStateChange: (playing: boolean) => void;
   onSwitchSource: (source: CartoonSource) => void;
   onSourceUnavailable: (cartoonId: string, source: CartoonSource) => void;
@@ -206,14 +207,18 @@ function extractArchiveEpisodes(
     .sort((a, b) => a.label.localeCompare(b.label, 'nl', { numeric: true }));
 }
 
-function getResolvedEmbedUrl(source: CartoonSource): string {
+function getResolvedEmbedUrl(
+  source: CartoonSource,
+  dailymotionPlayerId: string
+): string {
   if (source.platform === 'dailymotion') {
-    if (source.embedUrl.startsWith('https://geo.dailymotion.com/')) {
-      return source.embedUrl;
+    const cleanPlayerId = dailymotionPlayerId.trim();
+    if (cleanPlayerId) {
+      return `https://geo.dailymotion.com/player/${encodeURIComponent(
+        cleanPlayerId
+      )}.html?video=${encodeURIComponent(source.videoId)}`;
     }
-    return `https://geo.dailymotion.com/player.html?video=${encodeURIComponent(
-      source.videoId
-    )}`;
+    return '';
   }
   if (source.platform === 'internet_archive') {
     return `https://archive.org/embed/${encodeURIComponent(source.videoId)}`;
@@ -261,6 +266,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   isMarathonMode,
   playlistPosition,
   catalogCount,
+  dailymotionPlayerId,
   onPlayStateChange,
   onSwitchSource,
   onSourceUnavailable,
@@ -755,7 +761,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       return (
         <iframe
           key={`ia-embed-${activeSource.videoId}`}
-          src={getResolvedEmbedUrl(activeSource)}
+          src={getResolvedEmbedUrl(activeSource, dailymotionPlayerId)}
           title={cartoon.title}
           className="w-full h-full border-0 bg-black"
           allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
@@ -765,11 +771,47 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       );
     }
 
-    // Dailymotion player embed
+    // Dailymotion player embed (only with registered Player ID; never load blocked anonymous iframe)
+    const dmEmbedUrl = getResolvedEmbedUrl(activeSource, dailymotionPlayerId);
+    if (!dmEmbedUrl) {
+      return (
+        <div className="w-full h-full flex flex-col items-center justify-center px-6 text-center bg-[#0C090A]">
+          <Film className="h-9 w-9 text-[#E0B44C] mb-3" />
+          <p className="text-sm sm:text-base font-semibold text-[#F5EFE6] mb-1.5">
+            Dailymotion vereist een eigen Player ID
+          </p>
+          <p className="text-xs sm:text-sm text-[#B7A99C] max-w-md mb-5 leading-relaxed">
+            Zonder Dailymotion Studio Player ID blokkeert Dailymotion ingesloten video&apos;s. Stel een Player ID in bij Instellingen of open deze video direct op Dailymotion.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <a
+              href={`https://www.dailymotion.com/video/${encodeURIComponent(
+                activeSource.videoId
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#E0B44C] text-[#120E10] text-xs sm:text-sm font-semibold hover:bg-[#ebbf5e] transition-colors"
+            >
+              <ExternalLink className="h-4 w-4" />
+              Open op Dailymotion
+            </a>
+            <button
+              type="button"
+              onClick={onNextCartoon}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-[#E0B44C]/35 bg-[#1C1618] text-[#F5EFE6] text-xs sm:text-sm font-medium hover:bg-[#281F22] transition-colors cursor-pointer"
+            >
+              <SkipForward className="h-4 w-4 text-[#E0B44C]" />
+              Volgende cartoon
+            </button>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <iframe
-        key={`${activeSource.platform}-${activeSource.videoId}`}
-        src={getResolvedEmbedUrl(activeSource)}
+        key={`${activeSource.platform}-${activeSource.videoId}-${dailymotionPlayerId}`}
+        src={dmEmbedUrl}
         title={cartoon.title}
         className="w-full h-full border-0 bg-black"
         allow="autoplay; fullscreen; picture-in-picture; encrypted-media; web-share"

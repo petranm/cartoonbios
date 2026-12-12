@@ -9,12 +9,14 @@ import { fetchYouTubeCartoons } from './services/youtubeService';
 import { getPreferredSource, mergeCartoons } from './services/dedupeService';
 import {
   clearCatalog,
+  getEffectiveDailymotionPlayerId,
   getEffectiveYouTubeApiKey,
   loadCatalog,
   loadFavorites,
   loadPlaylist,
   saveCatalog,
   saveFavorites,
+  saveLocalDailymotionPlayerIdOverride,
   saveLocalYouTubeKeyOverride,
   savePlaylist,
 } from './services/storageService';
@@ -54,6 +56,9 @@ export default function App() {
 
   const [isIndexing, setIsIndexing] = useState<boolean>(false);
   const [sourceProgress, setSourceProgress] = useState<SourceProgress[]>(INITIAL_PROGRESS);
+  const [dailymotionPlayerId, setDailymotionPlayerId] = useState<string>(() =>
+    getEffectiveDailymotionPlayerId()
+  );
 
   const [filters, setFilters] = useState<FilterState>({
     search: '',
@@ -89,10 +94,17 @@ export default function App() {
       setIsIndexing(true);
 
       const ytKey = getEffectiveYouTubeApiKey();
+      const dmPlayerId = getEffectiveDailymotionPlayerId();
 
       setSourceProgress([
         { platform: 'internet_archive', label: 'Internet Archive', status: 'loading', count: 0 },
-        { platform: 'dailymotion', label: 'Dailymotion', status: 'loading', count: 0 },
+        {
+          platform: 'dailymotion',
+          label: 'Dailymotion',
+          status: dmPlayerId ? 'loading' : 'skipped',
+          count: 0,
+          message: dmPlayerId ? undefined : 'Player ID vereist (zie Instellingen)',
+        },
         {
           platform: 'youtube',
           label: 'YouTube',
@@ -128,29 +140,39 @@ export default function App() {
           });
         });
 
-      const dailymotionTask = fetchDailymotionCartoons()
-        .then((res) => {
-          collected.push(...res.items);
-          if (res.items.length === 0 && res.errors.length > 0) {
-            updateProgressItem('dailymotion', {
-              status: 'error',
-              count: 0,
-              message: 'Onbereikbaar',
-            });
-          } else {
-            updateProgressItem('dailymotion', {
-              status: 'done',
-              count: res.items.length,
-            });
-          }
-        })
-        .catch(() => {
-          updateProgressItem('dailymotion', {
-            status: 'error',
-            count: 0,
-            message: 'Verbindingsfout',
-          });
-        });
+      const dailymotionTask = dmPlayerId
+        ? fetchDailymotionCartoons(dmPlayerId)
+            .then((res) => {
+              if (res.skipped) {
+                updateProgressItem('dailymotion', {
+                  status: 'skipped',
+                  count: 0,
+                  message: 'Player ID vereist (zie Instellingen)',
+                });
+                return;
+              }
+              collected.push(...res.items);
+              if (res.items.length === 0 && res.errors.length > 0) {
+                updateProgressItem('dailymotion', {
+                  status: 'error',
+                  count: 0,
+                  message: 'Onbereikbaar',
+                });
+              } else {
+                updateProgressItem('dailymotion', {
+                  status: 'done',
+                  count: res.items.length,
+                });
+              }
+            })
+            .catch(() => {
+              updateProgressItem('dailymotion', {
+                status: 'error',
+                count: 0,
+                message: 'Verbindingsfout',
+              });
+            })
+        : Promise.resolve();
 
       const youtubeTask = ytKey
         ? fetchYouTubeCartoons(ytKey)
@@ -455,6 +477,31 @@ export default function App() {
     [runIndexUpdate]
   );
 
+  const handleSaveDailymotionPlayerId = useCallback(
+    (playerId: string) => {
+      saveLocalDailymotionPlayerIdOverride(playerId);
+      const effectiveId = getEffectiveDailymotionPlayerId();
+      setDailymotionPlayerId(effectiveId);
+
+      if (effectiveId) {
+        runIndexUpdate();
+      } else {
+        // Strip Dailymotion sources when Player ID is removed so no Forbidden items remain
+        const cleaned = cartoonsRef.current
+          .map((item) => {
+            const remaining = item.sources.filter(
+              (s) => s.platform !== 'dailymotion'
+            );
+            return remaining.length > 0 ? { ...item, sources: remaining } : null;
+          })
+          .filter((item): item is CartoonItem => item !== null);
+        setCartoons(cleaned);
+        saveCatalog(cleaned, lastUpdated || Date.now()).catch(() => {});
+      }
+    },
+    [runIndexUpdate, lastUpdated]
+  );
+
   const handleClearCache = useCallback(async () => {
     await clearCatalog();
     setCartoons([]);
@@ -542,6 +589,7 @@ export default function App() {
           isMarathonMode={isMarathonMode}
           playlistPosition={playlistPosition}
           catalogCount={cartoons.length}
+          dailymotionPlayerId={dailymotionPlayerId}
           onPlayStateChange={setIsPlaying}
           onSwitchSource={(source) => {
             setActiveSource(source);
@@ -593,6 +641,7 @@ export default function App() {
         isIndexing={isIndexing}
         onClose={() => setIsSettingsOpen(false)}
         onSaveYouTubeKey={handleSaveYouTubeKey}
+        onSaveDailymotionPlayerId={handleSaveDailymotionPlayerId}
         onRefreshIndex={() => runIndexUpdate()}
         onClearCache={handleClearCache}
       />
