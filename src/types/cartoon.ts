@@ -42,11 +42,21 @@ export interface CartoonItem {
   thumbnailUrl: string;
   sources: CartoonSource[];
   addedAt: number;
+  lastVerifiedAt?: number;
+}
+
+export interface CatalogSyncStats {
+  lastVerifiedAt: number;
+  addedCount: number;
+  removedCount: number;
+  verifiedCount: number;
 }
 
 export interface CatalogSnapshot {
   cartoons: CartoonItem[];
   lastUpdated: number;
+  syncStats?: CatalogSyncStats;
+  storageSource?: 'firestore' | 'localStorage';
 }
 
 export type SourceStatus = 'idle' | 'loading' | 'done' | 'skipped' | 'error';

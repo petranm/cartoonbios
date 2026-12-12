@@ -1,0 +1,182 @@
+{
+  "entities": {
+    "Cartoon": {
+      "title": "Cartoon",
+      "description": "A verified, deduplicated classic cartoon entry stored in the public theater catalog.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable slug+hash document identifier.",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "normalizedTitle": {
+          "type": "string",
+          "description": "Normalized lowercase title used for multi-source deduplication.",
+          "minLength": 1,
+          "maxLength": 220
+        },
+        "title": {
+          "type": "string",
+          "description": "Display title of the cartoon.",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "description": {
+          "type": "string",
+          "description": "Short synopsis or archival description.",
+          "maxLength": 500
+        },
+        "studio": {
+          "type": "string",
+          "description": "Animation studio identifier.",
+          "enum": ["warner", "fleischer", "disney"]
+        },
+        "themes": {
+          "type": "array",
+          "description": "Bounded list of Dutch theme categories (1 to 6 items)."
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "description": "HTTPS thumbnail preview URL or empty string.",
+          "maxLength": 800
+        },
+        "sources": {
+          "type": "array",
+          "description": "Bounded list (1 to 3) of open playable source descriptors."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Public catalog visibility flag (must be true)."
+        },
+        "addedAt": {
+          "type": "number",
+          "description": "Epoch milliseconds when the cartoon was first indexed."
+        },
+        "lastVerifiedAt": {
+          "type": "number",
+          "description": "Epoch milliseconds when the cartoon sources were last verified."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on initial creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every verification or source update."
+        }
+      },
+      "required": [
+        "id",
+        "normalizedTitle",
+        "title",
+        "description",
+        "studio",
+        "themes",
+        "thumbnailUrl",
+        "sources",
+        "isPublic",
+        "addedAt",
+        "lastVerifiedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CatalogMeta": {
+      "title": "CatalogMeta",
+      "description": "Singleton catalog synchronization status, schedule timestamp, and verification counters.",
+      "type": "object",
+      "properties": {
+        "isPublic": {
+          "type": "boolean",
+          "description": "Public metadata readability flag (must be true)."
+        },
+        "schemaVersion": {
+          "type": "number",
+          "description": "Catalog schema version number."
+        },
+        "lastUpdated": {
+          "type": "number",
+          "description": "Epoch milliseconds of the last completed catalog indexing run."
+        },
+        "lastVerifiedAt": {
+          "type": "number",
+          "description": "Epoch milliseconds of the last completed availability verification run."
+        },
+        "totalCount": {
+          "type": "number",
+          "description": "Total active cartoons currently stored in Firestore."
+        },
+        "addedCount": {
+          "type": "number",
+          "description": "Number of new cartoons added during the last sync."
+        },
+        "removedCount": {
+          "type": "number",
+          "description": "Number of unavailable or broken cartoons pruned during the last sync."
+        },
+        "verifiedCount": {
+          "type": "number",
+          "description": "Number of existing cartoons verified during the last sync."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "UID of the authenticated curator who ran the last sync.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on every sync completion."
+        }
+      },
+      "required": [
+        "isPublic",
+        "schemaVersion",
+        "lastUpdated",
+        "lastVerifiedAt",
+        "totalCount",
+        "addedCount",
+        "removedCount",
+        "verifiedCount",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted admin role marker document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/cartoons/{cartoonId}": {
+      "schema": { "$ref": "#/entities/Cartoon" },
+      "description": "Public, verified classic cartoon catalog items synchronized by authenticated theater curators."
+    },
+    "/catalog_meta/{metaId}": {
+      "schema": { "$ref": "#/entities/CatalogMeta" },
+      "description": "Singleton synchronization metadata document at /catalog_meta/main."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Restricted curator/admin role documents (never publicly readable or self-assignable)."
+    }
+  }
+}

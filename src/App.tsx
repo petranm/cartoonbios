@@ -1,31 +1,43 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { onAuthStateChanged, User } from 'firebase/auth';
 import { CinemaHall } from './components/CinemaHall';
 import { VideoPlayer } from './components/VideoPlayer';
 import { CatalogDrawer, DrawerTab } from './components/CatalogDrawer';
 import { SettingsModal } from './components/SettingsModal';
+import {
+  auth,
+  checkIsCuratorAdmin,
+  signInCuratorWithGoogle,
+  signOutCurator,
+} from './firebase';
 import { fetchArchiveCartoons } from './services/archiveService';
 import { fetchWikimediaCartoons } from './services/wikimediaService';
 import { fetchPeertubeCartoons } from './services/peertubeService';
+import { verifyAndPruneExistingCartoons } from './services/verifyService';
 import { getPreferredSource, mergeCartoons } from './services/dedupeService';
 import {
   clearCatalog,
   loadCatalog,
   loadFavorites,
   loadPlaylist,
-  saveCatalog,
+  pruneCartoonInFirestore,
   saveFavorites,
   savePlaylist,
+  syncCatalogToFirestore,
 } from './services/storageService';
 import {
   CartoonItem,
   CartoonSource,
+  CatalogSyncStats,
   FilterState,
   RawCartoonEntry,
   SourceProgress,
   STUDIO_LABELS,
 } from './types/cartoon';
 
-const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+// Automatic periodic refresh & availability check every 12 hours
+const SYNC_INTERVAL_MS = 12 * 60 * 60 * 1000;
+const SCHEDULE_CHECK_MS = 30 * 60 * 1000;
 
 const INITIAL_PROGRESS: SourceProgress[] = [
   { platform: 'internet_archive', label: 'Internet Archive', status: 'idle', count: 0 },
@@ -36,6 +48,17 @@ const INITIAL_PROGRESS: SourceProgress[] = [
 export default function App() {
   const [cartoons, setCartoons] = useState<CartoonItem[]>([]);
   const [lastUpdated, setLastUpdated] = useState<number>(0);
+  const [syncStats, setSyncStats] = useState<CatalogSyncStats | null>(null);
+  const [storageSource, setStorageSource] = useState<'firestore' | 'localStorage'>(
+    'localStorage'
+  );
+  const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
+
+  const [authReady, setAuthReady] = useState<boolean>(!auth);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [isCuratorAdmin, setIsCuratorAdmin] = useState<boolean>(false);
+  const [authBusy, setAuthBusy] = useState<boolean>(false);
+
   const [favorites, setFavorites] = useState<Set<string>>(() => new Set(loadFavorites()));
   const [playlistIds, setPlaylistIds] = useState<string[]>(() => loadPlaylist());
   const [isPlaylistActive, setIsPlaylistActive] = useState<boolean>(false);
@@ -62,12 +85,39 @@ export default function App() {
   });
 
   const cartoonsRef = useRef<CartoonItem[]>([]);
+  const lastUpdatedRef = useRef<number>(0);
+  const isCuratorAdminRef = useRef<boolean>(false);
   const recentHistoryRef = useRef<string[]>([]);
   const indexingLockRef = useRef<boolean>(false);
 
   useEffect(() => {
     cartoonsRef.current = cartoons;
   }, [cartoons]);
+
+  useEffect(() => {
+    lastUpdatedRef.current = lastUpdated;
+  }, [lastUpdated]);
+
+  useEffect(() => {
+    isCuratorAdminRef.current = isCuratorAdmin;
+  }, [isCuratorAdmin]);
+
+  // Firebase Auth Readiness Gate
+  useEffect(() => {
+    if (!auth) {
+      setAuthReady(true);
+      return;
+    }
+
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      setCurrentUser(user);
+      const adminStatus = await checkIsCuratorAdmin(user);
+      setIsCuratorAdmin(adminStatus);
+      setAuthReady(true);
+    });
+
+    return () => unsubscribe();
+  }, []);
 
   const updateProgressItem = useCallback(
     (platform: SourceProgress['platform'], patch: Partial<SourceProgress>) => {
@@ -81,10 +131,11 @@ export default function App() {
   );
 
   const runIndexUpdate = useCallback(
-    async (baseCartoons?: CartoonItem[]) => {
+    async (baseCartoons?: CartoonItem[], forceAdminWrite?: boolean) => {
       if (indexingLockRef.current) return;
       indexingLockRef.current = true;
       setIsIndexing(true);
+      setSyncFeedback(null);
 
       setSourceProgress([
         { platform: 'internet_archive', label: 'Internet Archive', status: 'loading', count: 0 },
@@ -168,13 +219,59 @@ export default function App() {
 
       await Promise.all([archiveTask, wikimediaTask, peertubeTask]);
 
-      const currentList = baseCartoons ?? cartoonsRef.current;
-      const merged = mergeCartoons(currentList, collected);
-      const now = Date.now();
+      // Verify existing cartoons against live sources and prune removed/restricted ones
+      const previousList = baseCartoons ?? cartoonsRef.current;
+      const previousIds = new Set(previousList.map((c) => c.id));
+      const verification = await verifyAndPruneExistingCartoons(
+        previousList,
+        collected
+      );
 
-      setCartoons(merged);
+      const merged = mergeCartoons(verification.survivingExisting, collected);
+      const now = Date.now();
+      const stamped = merged.map((item) => ({
+        ...item,
+        lastVerifiedAt: item.lastVerifiedAt ?? now,
+      }));
+
+      const addedCount = stamped.filter((item) => !previousIds.has(item.id)).length;
+      const nextStats: CatalogSyncStats = {
+        lastVerifiedAt: now,
+        addedCount,
+        removedCount: verification.removedIds.length,
+        verifiedCount: verification.verifiedCount,
+      };
+
+      setCartoons(stamped);
       setLastUpdated(now);
-      await saveCatalog(merged, now);
+      setSyncStats(nextStats);
+
+      const canWrite = forceAdminWrite ?? isCuratorAdminRef.current;
+      const syncResult = await syncCatalogToFirestore({
+        previousCartoons: previousList,
+        nextCartoons: stamped,
+        lastUpdated: now,
+        syncStats: nextStats,
+        canWriteFirestore: canWrite,
+      });
+
+      if (syncResult.syncedToFirestore) {
+        setStorageSource('firestore');
+        setSyncFeedback(
+          `Firestore bijgewerkt: ${stamped.length} cartoons actief (+${addedCount} nieuw, ${Math.max(
+            nextStats.removedCount,
+            syncResult.deletedCount
+          )} verwijderd, ${nextStats.verifiedCount} gecontroleerd).`
+        );
+      } else if (syncResult.errorMessage) {
+        setSyncFeedback(
+          'Lokaal bijgewerkt; synchronisatie naar Firestore mislukte (controleer beheerder-login).'
+        );
+      } else {
+        setSyncFeedback(
+          `Lokaal bijgewerkt (+${addedCount} nieuw, ${nextStats.removedCount} verwijderd). Log in als beheerder om dit centraal in Firestore op te slaan.`
+        );
+      }
 
       setIsIndexing(false);
       indexingLockRef.current = false;
@@ -182,8 +279,9 @@ export default function App() {
     [updateProgressItem]
   );
 
-  // Startup load + smart 24h update
+  // Startup load from Firestore + automatic refresh if empty or > 12h old
   useEffect(() => {
+    if (!authReady) return;
     let active = true;
 
     loadCatalog().then((snapshot) => {
@@ -192,12 +290,14 @@ export default function App() {
       if (snapshot.cartoons.length > 0) {
         setCartoons(snapshot.cartoons);
         setLastUpdated(snapshot.lastUpdated);
+        if (snapshot.syncStats) setSyncStats(snapshot.syncStats);
+        if (snapshot.storageSource) setStorageSource(snapshot.storageSource);
       }
 
       const isEmpty = snapshot.cartoons.length === 0;
       const isStale =
         snapshot.lastUpdated === 0 ||
-        Date.now() - snapshot.lastUpdated > TWENTY_FOUR_HOURS_MS;
+        Date.now() - snapshot.lastUpdated > SYNC_INTERVAL_MS;
 
       if (isEmpty || isStale) {
         runIndexUpdate(snapshot.cartoons);
@@ -207,7 +307,52 @@ export default function App() {
     return () => {
       active = false;
     };
+  }, [authReady, runIndexUpdate]);
+
+  // Periodic background scheduler (checks local timestamp every 30m, 0 extra Firestore reads)
+  useEffect(() => {
+    if (!authReady) return;
+    const timer = window.setInterval(() => {
+      if (indexingLockRef.current) return;
+      const elapsed = Date.now() - lastUpdatedRef.current;
+      if (elapsed > SYNC_INTERVAL_MS) {
+        runIndexUpdate(cartoonsRef.current);
+      }
+    }, SCHEDULE_CHECK_MS);
+
+    return () => window.clearInterval(timer);
+  }, [authReady, runIndexUpdate]);
+
+  const handleSignInCurator = useCallback(async () => {
+    setAuthBusy(true);
+    setSyncFeedback(null);
+    try {
+      const user = await signInCuratorWithGoogle();
+      const adminStatus = await checkIsCuratorAdmin(user);
+      setCurrentUser(user);
+      setIsCuratorAdmin(adminStatus);
+
+      if (adminStatus) {
+        // Immediately sync & verify into Firestore once curator signs in
+        void runIndexUpdate(cartoonsRef.current, true);
+      }
+    } catch {
+      setSyncFeedback('Inloggen met Google is geannuleerd of mislukt.');
+    } finally {
+      setAuthBusy(false);
+    }
   }, [runIndexUpdate]);
+
+  const handleSignOutCurator = useCallback(async () => {
+    setAuthBusy(true);
+    try {
+      await signOutCurator();
+      setCurrentUser(null);
+      setIsCuratorAdmin(false);
+    } finally {
+      setAuthBusy(false);
+    }
+  }, []);
 
   const filteredCartoons = useMemo(() => {
     const query = filters.search.trim().toLowerCase();
@@ -265,7 +410,6 @@ export default function App() {
     setIsPlaylistActive(fromPlaylist);
     setIsDrawerOpen(false);
 
-    // Record in recent history buffer
     const nextHistory = [
       cartoon.id,
       ...recentHistoryRef.current.filter((id) => id !== cartoon.id),
@@ -383,7 +527,6 @@ export default function App() {
     });
   }, []);
 
-  // Sync native browser fullscreen exit (e.g. Esc) with state
   useEffect(() => {
     const handleFsChange = () => {
       if (!document.fullscreenElement && isTheaterFullscreen) {
@@ -394,7 +537,6 @@ export default function App() {
     return () => document.removeEventListener('fullscreenchange', handleFsChange);
   }, [isTheaterFullscreen]);
 
-  // Keyboard shortcuts: F for Fullscreen, Escape to close overlays
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -425,9 +567,11 @@ export default function App() {
   }, [handleToggleFullscreen, isTheaterFullscreen, isSettingsOpen, isDrawerOpen]);
 
   const handleClearCache = useCallback(async () => {
-    await clearCatalog();
+    await clearCatalog(isCuratorAdminRef.current);
     setCartoons([]);
     setLastUpdated(0);
+    setSyncStats(null);
+    setSyncFeedback(null);
     setSelectedCartoon(null);
     setActiveSource(null);
     setIsPlaying(false);
@@ -468,7 +612,11 @@ export default function App() {
         .filter((item): item is CartoonItem => item !== null);
 
       setCartoons(updatedCatalog);
-      saveCatalog(updatedCatalog, lastUpdated || Date.now()).catch(() => {});
+      void pruneCartoonInFirestore(
+        cartoonId,
+        updatedCartoon,
+        isCuratorAdminRef.current
+      );
 
       if (updatedCartoon && fallbackSource) {
         setSelectedCartoon(updatedCartoon);
@@ -478,7 +626,7 @@ export default function App() {
         handleNextCartoon();
       }
     },
-    [lastUpdated, handleNextCartoon]
+    [handleNextCartoon]
   );
 
   return (
@@ -559,8 +707,16 @@ export default function App() {
         isOpen={isSettingsOpen}
         totalCartoons={cartoons.length}
         lastUpdated={lastUpdated}
+        syncStats={syncStats}
+        storageSource={storageSource}
         isIndexing={isIndexing}
+        curatorEmail={currentUser?.email ?? null}
+        isCuratorAdmin={isCuratorAdmin}
+        authBusy={authBusy}
+        syncFeedback={syncFeedback}
         onClose={() => setIsSettingsOpen(false)}
+        onSignInCurator={handleSignInCurator}
+        onSignOutCurator={handleSignOutCurator}
         onRefreshIndex={() => runIndexUpdate()}
         onClearCache={handleClearCache}
       />

@@ -1,8 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import {
+  CheckCircle2,
   Database,
   Globe,
+  LogIn,
+  LogOut,
   RefreshCw,
+  ShieldCheck,
   Trash2,
   X,
 } from 'lucide-react';
@@ -10,13 +14,22 @@ import {
   getStorageMode,
   isFirebaseConfigured,
 } from '../services/storageService';
+import { CatalogSyncStats } from '../types/cartoon';
 
 interface SettingsModalProps {
   isOpen: boolean;
   totalCartoons: number;
   lastUpdated: number;
+  syncStats: CatalogSyncStats | null;
+  storageSource: 'firestore' | 'localStorage';
   isIndexing: boolean;
+  curatorEmail: string | null;
+  isCuratorAdmin: boolean;
+  authBusy: boolean;
+  syncFeedback: string | null;
   onClose: () => void;
+  onSignInCurator: () => void;
+  onSignOutCurator: () => void;
   onRefreshIndex: () => void;
   onClearCache: () => void;
 }
@@ -25,8 +38,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   isOpen,
   totalCartoons,
   lastUpdated,
+  syncStats,
+  storageSource,
   isIndexing,
+  curatorEmail,
+  isCuratorAdmin,
+  authBusy,
+  syncFeedback,
   onClose,
+  onSignInCurator,
+  onSignOutCurator,
   onRefreshIndex,
   onClearCache,
 }) => {
@@ -43,16 +64,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   if (!isOpen) return null;
 
-  const formattedDate =
-    lastUpdated > 0
+  const formatDate = (ts: number) =>
+    ts > 0
       ? new Intl.DateTimeFormat('nl-NL', {
           day: 'numeric',
           month: 'long',
           year: 'numeric',
           hour: '2-digit',
           minute: '2-digit',
-        }).format(new Date(lastUpdated))
-      : 'Nog niet geïndexeerd';
+        }).format(new Date(ts))
+      : 'Nog niet uitgevoerd';
 
   return (
     <div
@@ -81,49 +102,73 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         <div className="p-6 space-y-6 overflow-y-auto overscroll-contain">
-          {/* Open Sources Overview */}
-          <div className="space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#F5EFE6]">
-              <Globe className="h-4 w-4 text-[#E0B44C]" />
-              <span>Open videobronnen (zonder API-sleutel)</span>
-            </div>
+          {/* Firestore Curator Account & Central Sync */}
+          {firebaseActive && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#F5EFE6]">
+                <ShieldCheck className="h-4 w-4 text-[#E0B44C]" />
+                <span>Firestore-beheer &amp; automatische controle</span>
+              </div>
 
-            <div className="rounded-md bg-[#0E0B0C] border border-white/10 p-3.5 space-y-2.5 text-xs">
-              <div className="flex items-start justify-between gap-4">
-                <span className="font-medium text-[#F5EFE6]">Internet Archive</span>
-                <span className="text-[#B7A99C] text-right">
-                  Directe HTML5 MP4-streams uit het publieke filmarchief
-                </span>
-              </div>
-              <div className="flex items-start justify-between gap-4 pt-2 border-t border-white/8">
-                <span className="font-medium text-[#F5EFE6]">Wikimedia Commons</span>
-                <span className="text-[#B7A99C] text-right">
-                  Publiek domein klassiekers (o.a. Steamboat Willie, Betty Boop, Superman)
-                </span>
-              </div>
-              <div className="flex items-start justify-between gap-4 pt-2 border-t border-white/8">
-                <span className="font-medium text-[#F5EFE6]">PeerTube</span>
-                <span className="text-[#B7A99C] text-right">
-                  Open Fediverse-videonetwerk via SepiaSearch, zonder login of sleutels
-                </span>
+              <div className="rounded-md bg-[#0E0B0C] border border-[#E0B44C]/22 p-3.5 space-y-3 text-xs">
+                <p className="text-[#B7A99C] leading-relaxed">
+                  Bezoekers kunnen direct kijken zonder in te loggen. Log als beheerder in met Google om de centrale Firestore-database automatisch elke 12 uur bij te werken, bestaande items te controleren/op te schonen en nieuwe cartoons op te slaan.
+                </p>
+
+                {curatorEmail ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+                    <div className="min-w-0">
+                      <p className="font-medium text-[#F5EFE6] truncate">
+                        {curatorEmail}
+                      </p>
+                      <p className="text-[11px] text-emerald-400 flex items-center gap-1 mt-0.5">
+                        <CheckCircle2 className="h-3 w-3 shrink-0" />
+                        {isCuratorAdmin
+                          ? 'Beheerder actief — wijzigingen worden in Firestore opgeslagen'
+                          : 'Ingelogd als kijker (alleen-lezen voor Firestore)'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onSignOutCurator}
+                      disabled={authBusy}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-white/15 text-xs font-medium text-[#D6C9BC] hover:text-[#F5EFE6] hover:bg-white/5 cursor-pointer"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      Uitloggen
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onSignInCurator}
+                    disabled={authBusy}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#E0B44C] text-[#120E10] text-xs font-semibold hover:bg-[#ebbf5e] disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    {authBusy ? 'Bezig met inloggen...' : 'Inloggen met Google (Beheerder)'}
+                  </button>
+                )}
               </div>
             </div>
-          </div>
+          )}
 
           {/* Database & Index Info */}
           <div className="pt-5 border-t border-white/10 space-y-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-[#F5EFE6]">
               <Database className="h-4 w-4 text-[#E0B44C]" />
-              <span>Opslag &amp; Catalogus</span>
+              <span>Firestore-opslag &amp; Catalogus</span>
             </div>
 
             <div className="rounded-md bg-[#0E0B0C] border border-white/10 p-3.5 space-y-2 text-xs">
               <div className="flex items-center justify-between gap-4">
-                <span className="text-[#B7A99C]">Opslagmodus</span>
+                <span className="text-[#B7A99C]">Database</span>
                 <span className="font-medium text-[#F5EFE6]">
                   {firebaseActive && storageMode === 'firebase'
-                    ? 'Firebase Firestore (actief)'
-                    : 'localStorage (automatische fallback)'}
+                    ? storageSource === 'firestore'
+                      ? 'Firebase Firestore (gesynchroniseerd)'
+                      : 'Firebase Firestore (wacht op eerste sync)'
+                    : 'localStorage (lokale fallback)'}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-4">
@@ -135,14 +180,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="flex items-center justify-between gap-4">
                 <span className="text-[#B7A99C]">Laatste update</span>
                 <span className="font-mono-nums text-[#F5EFE6]">
-                  {formattedDate}
+                  {formatDate(lastUpdated)}
                 </span>
+              </div>
+              {syncStats && (
+                <>
+                  <div className="flex items-center justify-between gap-4 pt-1.5 border-t border-white/8">
+                    <span className="text-[#B7A99C]">Laatste controle</span>
+                    <span className="font-mono-nums text-[#D6C9BC]">
+                      {syncStats.verifiedCount} gecontroleerd · +{syncStats.addedCount} nieuw · {syncStats.removedCount} verwijderd
+                    </span>
+                  </div>
+                </>
+              )}
+              <div className="flex items-center justify-between gap-4 pt-1.5 border-t border-white/8">
+                <span className="text-[#B7A99C]">Automatisch bijwerken</span>
+                <span className="text-[#D6C9BC]">Elke 12 uur + controle op dode links</span>
               </div>
               <div className="flex items-center justify-between gap-4">
                 <span className="text-[#B7A99C]">Favorieten &amp; afspeellijst</span>
                 <span className="text-[#D6C9BC]">Lokaal in browser</span>
               </div>
             </div>
+
+            {syncFeedback && (
+              <p className="text-xs text-[#E0B44C] leading-relaxed">
+                {syncFeedback}
+              </p>
+            )}
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <button
@@ -156,7 +221,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     isIndexing ? 'animate-spin' : ''
                   }`}
                 />
-                {isIndexing ? 'Bezig met indexeren...' : 'Index nu bijwerken'}
+                {isIndexing
+                  ? 'Controleren & indexeren...'
+                  : 'Nu controleren & bijwerken'}
               </button>
 
               {!confirmClear ? (
@@ -189,6 +256,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </button>
                 </div>
               )}
+            </div>
+          </div>
+
+          {/* Open Sources Overview */}
+          <div className="pt-5 border-t border-white/10 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#F5EFE6]">
+              <Globe className="h-4 w-4 text-[#E0B44C]" />
+              <span>Open videobronnen (zonder API-sleutel)</span>
+            </div>
+
+            <div className="rounded-md bg-[#0E0B0C] border border-white/10 p-3.5 space-y-2 text-xs">
+              <div className="flex items-start justify-between gap-4">
+                <span className="font-medium text-[#F5EFE6]">Internet Archive</span>
+                <span className="text-[#B7A99C] text-right">
+                  Directe HTML5 MP4-streams uit het publieke filmarchief
+                </span>
+              </div>
+              <div className="flex items-start justify-between gap-4 pt-2 border-t border-white/8">
+                <span className="font-medium text-[#F5EFE6]">Wikimedia Commons</span>
+                <span className="text-[#B7A99C] text-right">
+                  Publiek domein klassiekers (o.a. Steamboat Willie, Betty Boop, Superman)
+                </span>
+              </div>
+              <div className="flex items-start justify-between gap-4 pt-2 border-t border-white/8">
+                <span className="font-medium text-[#F5EFE6]">PeerTube</span>
+                <span className="text-[#B7A99C] text-right">
+                  Open Fediverse-videonetwerk via SepiaSearch, zonder login of sleutels
+                </span>
+              </div>
             </div>
           </div>
         </div>

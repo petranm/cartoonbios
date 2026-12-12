@@ -1,0 +1,261 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Global Hardened Primitives
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 2
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email == 'petran.han@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerifiedUser()
+          && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // Pillar 2 & 5: Cartoon Validation Blueprint (aligned verbatim with firebase-blueprint.json)
+    function isValidCartoon(data, docId) {
+      return data.keys().hasAll([
+          'id',
+          'normalizedTitle',
+          'title',
+          'description',
+          'studio',
+          'themes',
+          'thumbnailUrl',
+          'sources',
+          'isPublic',
+          'addedAt',
+          'lastVerifiedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'normalizedTitle',
+          'title',
+          'description',
+          'studio',
+          'themes',
+          'thumbnailUrl',
+          'sources',
+          'isPublic',
+          'addedAt',
+          'lastVerifiedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == docId
+        && data.normalizedTitle is string
+        && data.normalizedTitle.size() >= 1
+        && data.normalizedTitle.size() <= 220
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 240
+        && data.description is string
+        && data.description.size() <= 500
+        && data.studio is string
+        && data.studio in ['warner', 'fleischer', 'disney']
+        && data.themes is list
+        && data.themes.size() >= 1
+        && data.themes.size() <= 6
+        && data.themes[0] is string
+        && data.themes.hasOnly(['kerst', 'halloween', 'zomer', 'muziek', 'dieren', 'overig'])
+        && data.thumbnailUrl is string
+        && data.thumbnailUrl.size() <= 800
+        && data.sources is list
+        && data.sources.size() >= 1
+        && data.sources.size() <= 3
+        && data.sources[0] is map
+        && data.isPublic is bool
+        && data.isPublic == true
+        && data.addedAt is int
+        && data.addedAt > 0
+        && data.lastVerifiedAt is int
+        && data.lastVerifiedAt > 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // CatalogMeta Validation Blueprint (aligned verbatim with firebase-blueprint.json)
+    function isValidCatalogMeta(data) {
+      return data.keys().hasAll([
+          'isPublic',
+          'schemaVersion',
+          'lastUpdated',
+          'lastVerifiedAt',
+          'totalCount',
+          'addedCount',
+          'removedCount',
+          'verifiedCount',
+          'updatedByUid',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'isPublic',
+          'schemaVersion',
+          'lastUpdated',
+          'lastVerifiedAt',
+          'totalCount',
+          'addedCount',
+          'removedCount',
+          'verifiedCount',
+          'updatedByUid',
+          'updatedAt'
+        ])
+        && data.isPublic is bool
+        && data.isPublic == true
+        && data.schemaVersion is int
+        && data.schemaVersion >= 1
+        && data.schemaVersion <= 100
+        && data.lastUpdated is int
+        && data.lastUpdated >= 0
+        && data.lastVerifiedAt is int
+        && data.lastVerifiedAt >= 0
+        && data.totalCount is int
+        && data.totalCount >= 0
+        && data.totalCount <= 50000
+        && data.addedCount is int
+        && data.addedCount >= 0
+        && data.addedCount <= 50000
+        && data.removedCount is int
+        && data.removedCount >= 0
+        && data.removedCount <= 50000
+        && data.verifiedCount is int
+        && data.verifiedCount >= 0
+        && data.verifiedCount <= 50000
+        && data.updatedByUid is string
+        && data.updatedByUid.size() >= 1
+        && data.updatedByUid.size() <= 128
+        && data.updatedByUid == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['role', 'createdAt'])
+        && data.keys().hasOnly(['role', 'createdAt'])
+        && data.role is string
+        && data.role == 'admin'
+        && data.createdAt is timestamp;
+    }
+
+    // Public verified cartoon catalog (zero PII; read by everyone, curated by verified admins)
+    match /cartoons/{cartoonId} {
+      allow get: if isValidId(cartoonId)
+        && (resource == null || existing().isPublic == true);
+      allow list: if existing().isPublic == true;
+
+      allow create: if isVerifiedUser()
+        && isValidId(cartoonId)
+        && isValidCartoon(incoming(), cartoonId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerifiedUser()
+        && isValidId(cartoonId)
+        && isValidCartoon(incoming(), cartoonId)
+        && incoming().id == existing().id
+        && incoming().addedAt == existing().addedAt
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'normalizedTitle',
+          'title',
+          'description',
+          'studio',
+          'themes',
+          'thumbnailUrl',
+          'sources',
+          'lastVerifiedAt',
+          'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isVerifiedUser()
+        && isValidId(cartoonId)
+        && isAdmin();
+    }
+
+    // Singleton synchronization metadata at /catalog_meta/main
+    match /catalog_meta/{metaId} {
+      allow get: if isValidId(metaId)
+        && metaId == 'main'
+        && (resource == null || existing().isPublic == true);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(metaId)
+        && metaId == 'main'
+        && isValidCatalogMeta(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerifiedUser()
+        && isValidId(metaId)
+        && metaId == 'main'
+        && isValidCatalogMeta(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'schemaVersion',
+          'lastUpdated',
+          'lastVerifiedAt',
+          'totalCount',
+          'addedCount',
+          'removedCount',
+          'verifiedCount',
+          'updatedByUid',
+          'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if false;
+    }
+
+    // Restricted curator/admin registry (strictly isolated, never self-assignable)
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser()
+        && isValidId(adminId)
+        && (request.auth.uid == adminId || isBootstrappedAdmin());
+      allow list: if false;
+
+      allow create: if isBootstrappedAdmin()
+        && isValidId(adminId)
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isBootstrappedAdmin() && isValidId(adminId);
+    }
+  }
+}
