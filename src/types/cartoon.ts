@@ -1,0 +1,83 @@
+export type StudioId = 'warner' | 'fleischer' | 'disney';
+
+export type ThemeId =
+  | 'kerst'
+  | 'halloween'
+  | 'zomer'
+  | 'muziek'
+  | 'dieren'
+  | 'overig';
+
+export type SourcePlatform = 'internet_archive' | 'youtube' | 'dailymotion';
+
+export interface CartoonSource {
+  platform: SourcePlatform;
+  videoId: string;
+  embedUrl: string;
+  thumbnailUrl?: string;
+  durationSeconds?: number;
+}
+
+export interface RawCartoonEntry {
+  title: string;
+  description: string;
+  studio: StudioId;
+  source: CartoonSource;
+  thumbnailUrl?: string;
+}
+
+export interface CartoonItem {
+  id: string;
+  normalizedTitle: string;
+  title: string;
+  description: string;
+  studio: StudioId;
+  themes: ThemeId[];
+  thumbnailUrl: string;
+  sources: CartoonSource[];
+  addedAt: number;
+}
+
+export interface CatalogSnapshot {
+  cartoons: CartoonItem[];
+  lastUpdated: number;
+}
+
+export type SourceStatus = 'idle' | 'loading' | 'done' | 'skipped' | 'error';
+
+export interface SourceProgress {
+  platform: SourcePlatform;
+  label: string;
+  status: SourceStatus;
+  count: number;
+  message?: string;
+}
+
+export interface FilterState {
+  search: string;
+  studio: StudioId | 'alle';
+  theme: ThemeId | 'alle';
+  source: SourcePlatform | 'alle';
+  favoritesOnly: boolean;
+}
+
+export const STUDIO_LABELS: Record<StudioId, string> = {
+  warner: 'Warner Bros.',
+  fleischer: 'Fleischer',
+  disney: 'Disney',
+};
+
+export const THEME_LABELS: Record<ThemeId, string> = {
+  kerst: 'Kerst',
+  halloween: 'Halloween',
+  zomer: 'Zomer',
+  muziek: 'Muziek',
+  dieren: 'Dieren',
+  overig: 'Overig',
+};
+
+export const PLATFORM_LABELS: Record<SourcePlatform, string> = {
+  internet_archive: 'Internet Archive',
+  youtube: 'YouTube',
+  dailymotion: 'Dailymotion',
+};

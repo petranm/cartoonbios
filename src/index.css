@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Playfair Display', Georgia, serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #0b090a;
+    color: #f5efe6;
+    overflow-x: hidden;
+  }
+
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-nums {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Velvet curtain pleat shading */
+.velvet-curtain-left {
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(16, 2, 5, 0.72) 0px,
+      rgba(128, 18, 32, 0.92) 18px,
+      rgba(176, 30, 48, 0.85) 30px,
+      rgba(82, 8, 16, 0.94) 46px,
+      rgba(16, 2, 5, 0.78) 62px
+    ),
+    linear-gradient(180deg, #3a050b 0%, #6b0f1a 35%, #4a0710 100%);
+  box-shadow: inset -18px 0 36px rgba(0, 0, 0, 0.75), 14px 0 32px rgba(0, 0, 0, 0.7);
+}
+
+.velvet-curtain-right {
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(16, 2, 5, 0.78) 0px,
+      rgba(82, 8, 16, 0.94) 16px,
+      rgba(176, 30, 48, 0.85) 32px,
+      rgba(128, 18, 32, 0.92) 44px,
+      rgba(16, 2, 5, 0.72) 62px
+    ),
+    linear-gradient(180deg, #3a050b 0%, #6b0f1a 35%, #4a0710 100%);
+  box-shadow: inset 18px 0 36px rgba(0, 0, 0, 0.75), -14px 0 32px rgba(0, 0, 0, 0.7);
+}
+
+.velvet-valance {
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(22, 3, 6, 0.65) 0px,
+      rgba(145, 22, 36, 0.9) 24px,
+      rgba(74, 7, 14, 0.95) 48px
+    );
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.8);
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #120e10;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #33272b;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #4e3b41;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .curtain-transition,
+  .lights-transition {
+    transition-duration: 0.01ms !important;
+  }
+}

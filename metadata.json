@@ -1,0 +1,8 @@
+{
+  "name": "Het Klassieke Cartoon Theater",
+  "description": "Een nostalgische cartoon-bioscoop met klassiekers van Warner Bros., Fleischer Studios en Disney uit Internet Archive, Dailymotion en YouTube.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
