@@ -15,6 +15,7 @@ import {
   isFirebaseConfigured,
 } from '../services/storageService';
 import { CatalogSyncStats } from '../types/cartoon';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -287,6 +288,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <span className="text-[#B7A99C] text-right">
                   Open Fediverse-videonetwerk via SepiaSearch, zonder login of sleutels
                 </span>
+              </div>
+            </div>
+          </div>
+          {/* Desktop / Home Screen App Icon & Install */}
+          <div className="pt-5 border-t border-white/10 space-y-3">
+            <div className="flex items-center gap-3 rounded-md bg-[#0E0B0C] border border-white/10 p-3.5">
+              <img
+                src="/apple-touch-icon.png"
+                alt="Het Klassieke Cartoon Theater app-icoon"
+                referrerPolicy="no-referrer"
+                className="h-12 w-12 rounded-xl border border-[#E0B44C]/35 shadow-md shrink-0"
+              />
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="text-xs font-semibold text-[#F5EFE6]">
+                  App-icoon voor bureaublad &amp; beginscherm
+                </p>
+                <p className="text-[11px] text-[#B7A99C] leading-relaxed">
+                  Installeer het theater op je bureaublad, Dock of startscherm als zelfstandige app.
+                </p>
+                <div className="pt-1">
+                  <PWAInstallButton variant="settings" />
+                </div>
               </div>
             </div>
           </div>

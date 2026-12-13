@@ -1,5 +1,6 @@
 import React from 'react';
 import { Clapperboard, Heart, ListVideo, Settings, Shuffle } from 'lucide-react';
+import { OfflineIndicator, PWAInstallButton } from './PWAInstallButton';
 
 interface CinemaHallProps {
   isPlaying: boolean;
@@ -99,7 +100,7 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
               </button>
             </nav>
 
-            {/* Zone 3: Primary Action + Settings Gear */}
+            {/* Zone 3: Primary Action + Install + Settings Gear */}
             <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
               <button
                 type="button"
@@ -114,6 +115,7 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
                   {isDrawerOpen ? 'Sluit gids' : 'Kies cartoon'}
                 </span>
               </button>
+              <PWAInstallButton variant="header" />
               <button
                 type="button"
                 onClick={onOpenSettings}
@@ -267,6 +269,7 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
           </div>
         )}
       </main>
+      <OfflineIndicator />
     </div>
   );
 };

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="28%" r="76%">
+      <stop offset="0%" stop-color="#6B101D" />
+      <stop offset="55%" stop-color="#2E050B" />
+      <stop offset="100%" stop-color="#140306" />
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F6D87B" />
+      <stop offset="50%" stop-color="#E0B44C" />
+      <stop offset="100%" stop-color="#A67A20" />
+    </linearGradient>
+    <mask id="reel-holes">
+      <rect width="512" height="512" fill="white" />
+      <circle cx="256" cy="118" r="36" fill="black" />
+      <circle cx="375" cy="187" r="36" fill="black" />
+      <circle cx="375" cy="325" r="36" fill="black" />
+      <circle cx="256" cy="394" r="36" fill="black" />
+      <circle cx="137" cy="325" r="36" fill="black" />
+      <circle cx="137" cy="187" r="36" fill="black" />
+      <circle cx="256" cy="256" r="118" fill="black" />
+    </mask>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#bg)" />
+  <circle cx="256" cy="256" r="204" fill="url(#gold)" mask="url(#reel-holes)" />
+  <circle cx="256" cy="256" r="106" fill="none" stroke="url(#gold)" stroke-width="16" />
+  <circle cx="256" cy="256" r="72" fill="none" stroke="url(#gold)" stroke-width="14" />
+  <polygon points="232,212 308,256 232,300" fill="url(#gold)" />
+</svg>
