@@ -54,6 +54,7 @@ const THEME_KEYWORDS: Record<Exclude<ThemeId, 'overig'>, string[]> = {
   ],
   halloween: [
     'halloween',
+    'pumpkin',
     'ghost',
     'spooky',
     'monster',
@@ -109,6 +110,10 @@ const THEME_KEYWORDS: Record<Exclude<ThemeId, 'overig'>, string[]> = {
     'pig',
     'bird',
     'frog',
+    'snoopy',
+    'beagle',
+    'panther',
+    'aardvark',
   ],
 };
 

@@ -65,6 +65,8 @@ const STUDIO_OPTIONS: Array<{ value: StudioId | 'alle'; label: string }> = [
   { value: 'warner', label: 'Warner Bros.' },
   { value: 'fleischer', label: 'Fleischer' },
   { value: 'disney', label: 'Disney' },
+  { value: 'peanuts', label: 'Snoopy / Peanuts' },
+  { value: 'pink_panther', label: 'Pink Panther' },
 ];
 
 const THEME_OPTIONS: Array<{ value: ThemeId | 'alle'; label: string }> = [

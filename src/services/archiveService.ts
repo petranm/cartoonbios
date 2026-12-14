@@ -80,10 +80,34 @@ const STUDIO_QUERIES: Array<{ studio: StudioId; query: string; rows: number }> =
     rows: 90,
     query: `(title:("Silly Symphonies" OR "Silly Symphony" OR "Three Little Pigs" OR "Skeleton Dance" OR "Flowers and Trees" OR "Ferdinand the Bull" OR "Chip n Dale" OR "Chip and Dale" OR ("Goofy" AND ("Disney" OR "193" OR "194" OR "195")) OR ("Pluto" AND "Disney")) OR subject:("Silly Symphonies" OR "Walt Disney")) AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:(News OR Longplay OR Broadcast OR Commercials)`,
   },
+
+  // Snoopy & Peanuts: Charlie Brown specials, Snoopy Show, Woodstock, Linus
+  {
+    studio: 'peanuts',
+    rows: 85,
+    query: `(title:("Snoopy" OR "Charlie Brown" OR ("Peanuts" AND ("Cartoon" OR "Special" OR "Christmas" OR "Pumpkin" OR "Thanksgiving" OR "Collection" OR "Show" OR "Movie" OR "Schulz" OR "Mendelson"))) OR subject:("Charlie Brown" OR "Snoopy" OR "Peanuts")) AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:(Apollo OR Speedmaster OR Omega OR Broadcast OR Commercials OR Longplay OR News)`,
+  },
+  {
+    studio: 'peanuts',
+    rows: 30,
+    query: `title:("Snoopy" OR "Charlie Brown") AND mediatype:texts AND format:("MPEG4" OR "h.264") ${RESTRICTED_QUERY_EXCLUSION} NOT title:(Apollo OR Speedmaster OR Broadcast OR Commercials OR Longplay)`,
+  },
+
+  // The Pink Panther & DePatie-Freleng cartoons (exclusief live-action speelfilms)
+  {
+    studio: 'pink_panther',
+    rows: 85,
+    query: `(title:("Pink Panther" AND ("Cartoon" OR "Cartoons" OR "Show" OR "Pals" OR "Collection" OR "Episodes" OR "Animated" OR "Pink Phink" OR "DePatie" OR "Freleng" OR "Classic" OR "Complete" OR "Volume" OR "Season" OR "Anthology" OR "Shorts" OR "Christmas" OR "Sons" OR "Panther")) OR title:("DePatie-Freleng" OR "Ant and the Aardvark" OR "The Pink Phink") OR subject:("Pink Panther" AND ("cartoon" OR "cartoons" OR "animation" OR "DePatie-Freleng"))) AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:("Strikes Again" OR "Shot in the Dark" OR "Return of the Pink Panther" OR "Revenge of the Pink Panther" OR "Trail of the Pink Panther" OR "Curse of the Pink Panther" OR "Son of the Pink Panther" OR "Peter Sellers" OR "Steve Martin" OR "1963" OR "1975" OR "1976" OR "2006" OR "2009" OR Broadcast OR Commercials OR Longplay)`,
+  },
+  {
+    studio: 'pink_panther',
+    rows: 30,
+    query: `title:("Pink Panther" OR "DePatie-Freleng") AND mediatype:texts AND format:("MPEG4" OR "h.264") ${RESTRICTED_QUERY_EXCLUSION} NOT title:("Strikes Again" OR "Shot in the Dark" OR "Peter Sellers" OR "Steve Martin" OR Broadcast OR Commercials OR Longplay)`,
+  },
 ];
 
 const JUNK_TITLE_PATTERN =
-  /\b(soundtrack only|audiobook|pdf|morning news|longplay|gamevideoarchive|recorded vhs|vhs tape|commercials only|podcast)\b/i;
+  /\b(soundtrack only|audiobook|pdf|morning news|longplay|gamevideoarchive|recorded vhs|vhs tape|vhs opening|commercials only|podcast|apollo 10|lunar module|speedmaster|strikes again|shot in the dark|return of the pink panther|revenge of the pink panther|trail of the pink panther|curse of the pink panther|son of the pink panther|peter sellers|steve martin|saxophone cover|piano cover)\b/i;
 
 const PLAYABLE_VIDEO_FORMAT_PATTERN = /(mp4|h\.264|mpeg4)/i;
 

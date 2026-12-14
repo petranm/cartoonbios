@@ -1,4 +1,9 @@
-export type StudioId = 'warner' | 'fleischer' | 'disney';
+export type StudioId =
+  | 'warner'
+  | 'fleischer'
+  | 'disney'
+  | 'peanuts'
+  | 'pink_panther';
 
 export type ThemeId =
   | 'kerst'
@@ -81,6 +86,8 @@ export const STUDIO_LABELS: Record<StudioId, string> = {
   warner: 'Warner Bros.',
   fleischer: 'Fleischer',
   disney: 'Disney',
+  peanuts: 'Snoopy / Peanuts',
+  pink_panther: 'Pink Panther',
 };
 
 export const THEME_LABELS: Record<ThemeId, string> = {

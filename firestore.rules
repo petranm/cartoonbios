@@ -85,7 +85,7 @@ service cloud.firestore {
         && data.description is string
         && data.description.size() <= 500
         && data.studio is string
-        && data.studio in ['warner', 'fleischer', 'disney']
+        && data.studio in ['warner', 'fleischer', 'disney', 'peanuts', 'pink_panther']
         && data.themes is list
         && data.themes.size() >= 1
         && data.themes.size() <= 6

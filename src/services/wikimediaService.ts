@@ -38,10 +38,12 @@ const WIKIMEDIA_QUERIES: Array<{ studio: StudioId; query: string }> = [
   { studio: 'fleischer', query: '"Superman" ("1941" OR "1942" OR "Mechanical Monsters" OR "Mad Scientist" OR "Volcano") filetype:video' },
   { studio: 'disney', query: '"Steamboat Willie" OR "Mickey Mouse" OR "Oswald the Lucky Rabbit" filetype:video' },
   { studio: 'disney', query: '"Silly Symphonies" OR "Silly Symphony" OR "Donald Duck" OR "Walt Disney" cartoon filetype:video' },
+  { studio: 'peanuts', query: '"Snoopy" OR "Charlie Brown" OR "Peanuts" cartoon filetype:video' },
+  { studio: 'pink_panther', query: '"Pink Panther" OR "DePatie-Freleng" cartoon filetype:video' },
 ];
 
 const JUNK_PATTERN =
-  /\b(multiversus|trailer|gameplay|walkthrough|interview|speech|parade|cosplay|disneyland|disney world|theme park|roller ?coaster|fireworks|toy|unboxing|news|documentary)\b/i;
+  /\b(multiversus|trailer|gameplay|walkthrough|interview|speech|parade|cosplay|disneyland|disney world|theme park|roller ?coaster|fireworks|toy|unboxing|news|documentary|apollo|lunar module|speedmaster|saxophone|piano cover|theme song|concert)\b/i;
 
 function stripHtmlTags(raw: string): string {
   return raw

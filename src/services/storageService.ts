@@ -37,7 +37,13 @@ const CARTOONS_COLLECTION = 'cartoons';
 const META_COLLECTION = 'catalog_meta';
 const META_DOC_ID = 'main';
 
-const VALID_STUDIOS = new Set<StudioId>(['warner', 'fleischer', 'disney']);
+const VALID_STUDIOS = new Set<StudioId>([
+  'warner',
+  'fleischer',
+  'disney',
+  'peanuts',
+  'pink_panther',
+]);
 const VALID_THEMES = new Set<ThemeId>([
   'kerst',
   'halloween',
