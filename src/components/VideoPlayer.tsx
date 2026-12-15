@@ -28,6 +28,12 @@ interface ArchiveMetadataFile {
   title?: string;
 }
 
+interface ArchiveServerHints {
+  d1?: string;
+  d2?: string;
+  dir?: string;
+}
+
 interface ResolvedEpisode {
   key: string;
   label: string;
@@ -66,12 +72,61 @@ const INITIAL_NATIVE_STATE: NativePlaybackState = {
   activeVariantIndex: 0,
 };
 
-function buildArchiveDownloadUrl(videoId: string, fileName: string): string {
-  const encodedPath = fileName
+function isIOSDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return (
+    /iPad|iPhone|iPod/i.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+}
+
+function isMobileDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return isIOSDevice() || /Android|Mobile/i.test(navigator.userAgent || '');
+}
+
+function isSafariEngine(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return isIOSDevice() || (/Safari/i.test(ua) && !/Chrome|Chromium|Edg|Firefox/i.test(ua));
+}
+
+function encodeArchivePath(fileName: string): string {
+  return fileName
     .split('/')
     .map((segment) => encodeURIComponent(segment))
     .join('/');
-  return `https://archive.org/download/${encodeURIComponent(videoId)}/${encodedPath}`;
+}
+
+function buildArchiveStreamUrls(
+  videoId: string,
+  fileName: string,
+  hints?: ArchiveServerHints
+): string[] {
+  const encodedPath = encodeArchivePath(fileName);
+  const urls: string[] = [];
+
+  // Direct Archive.org storage node URLs eliminate cross-origin 302 redirects on byte-range requests
+  // which frequently stall CoreMedia/AVPlayer on iOS Safari.
+  if (hints?.dir && hints.dir.startsWith('/')) {
+    const cleanDir = hints.dir.replace(/\/+$/, '');
+    if (hints.d1 && /^[a-z0-9.-]+$/i.test(hints.d1)) {
+      urls.push(`https://${hints.d1}${cleanDir}/${encodedPath}`);
+    }
+    if (
+      hints.d2 &&
+      hints.d2 !== hints.d1 &&
+      /^[a-z0-9.-]+$/i.test(hints.d2)
+    ) {
+      urls.push(`https://${hints.d2}${cleanDir}/${encodedPath}`);
+    }
+  }
+
+  urls.push(
+    `https://archive.org/download/${encodeURIComponent(videoId)}/${encodedPath}`
+  );
+  return urls;
 }
 
 function prettifyEpisodeLabel(fileName: string, title?: string): string {
@@ -87,7 +142,10 @@ function prettifyEpisodeLabel(fileName: string, title?: string): string {
   return cleaned || baseName;
 }
 
-function scoreArchiveMp4(file: ArchiveMetadataFile): number {
+function scoreArchiveMp4(
+  file: ArchiveMetadataFile,
+  preferCompactMobile: boolean
+): number {
   const format = (file.format || '').toLowerCase();
   const nameLower = (file.name || '').toLowerCase();
   const sizeBytes = Number(file.size) || 0;
@@ -96,17 +154,30 @@ function scoreArchiveMp4(file: ArchiveMetadataFile): number {
   const is512kb = format.includes('512kb') || nameLower.endsWith('_512kb.mp4');
   const isH264 = format.includes('h.264') || format.includes('mpeg4');
 
-  if (isIaH264 && (sizeBytes === 0 || sizeBytes <= 600_000_000)) return 100;
-  if (is512kb) return 92;
-  if (isH264 && (sizeBytes === 0 || sizeBytes <= 350_000_000)) return 85;
+  // _512kb.mp4 files are faststart H.264 baseline (~25 MB) and start near-instantly on mobile
+  if (preferCompactMobile) {
+    if (is512kb) return 110;
+    if (isIaH264 && (sizeBytes === 0 || sizeBytes <= 140_000_000)) return 98;
+    if (isH264 && (sizeBytes === 0 || sizeBytes <= 120_000_000)) return 90;
+    if (isIaH264 && sizeBytes <= 400_000_000) return 75;
+    if (sizeBytes === 0 || sizeBytes <= 350_000_000) return 60;
+    return 25;
+  }
+
+  if (isIaH264 && (sizeBytes === 0 || sizeBytes <= 180_000_000)) return 105;
+  if (is512kb) return 96;
+  if (isIaH264 && sizeBytes <= 500_000_000) return 90;
+  if (isH264 && (sizeBytes === 0 || sizeBytes <= 250_000_000)) return 84;
   if (sizeBytes === 0 || sizeBytes <= 500_000_000) return 65;
   return 30;
 }
 
 function extractArchiveEpisodes(
   videoId: string,
-  files: ArchiveMetadataFile[]
+  files: ArchiveMetadataFile[],
+  hints?: ArchiveServerHints
 ): ResolvedEpisode[] {
+  const preferCompactMobile = isMobileDevice();
   const grouped = new Map<
     string,
     { label: string; variants: Array<{ url: string; score: number }> }
@@ -126,35 +197,59 @@ function extractArchiveEpisodes(
       .replace(/[^a-z0-9]+/g, ' ')
       .trim();
     const key = stem || baseName.toLowerCase();
-    const url = buildArchiveDownloadUrl(videoId, file.name);
-    const score = scoreArchiveMp4(file);
+    const candidateUrls = buildArchiveStreamUrls(videoId, file.name, hints);
+    const baseScore = scoreArchiveMp4(file, preferCompactMobile);
 
-    const existing = grouped.get(key);
-    if (!existing) {
-      grouped.set(key, {
-        label: prettifyEpisodeLabel(file.name, file.title),
-        variants: [{ url, score }],
-      });
-    } else {
+    const existing = grouped.get(key) ?? {
+      label: prettifyEpisodeLabel(file.name, file.title),
+      variants: [],
+    };
+
+    // Add direct CDN node first, then mirror, then /download/ fallback with slight score step
+    candidateUrls.forEach((url, idx) => {
       if (!existing.variants.some((v) => v.url === url)) {
-        existing.variants.push({ url, score });
+        existing.variants.push({ url, score: baseScore - idx * 2 });
       }
-      if (file.title && file.title.trim().length > 1) {
-        existing.label = file.title.trim();
-      }
+    });
+
+    if (file.title && file.title.trim().length > 1) {
+      existing.label = file.title.trim();
     }
+    grouped.set(key, existing);
   }
 
   return Array.from(grouped.entries())
     .map(([key, entry]) => {
       entry.variants.sort((a, b) => b.score - a.score);
+      // Cap at 5 best ordered fallback URLs per episode
       return {
         key,
         label: entry.label,
-        streams: entry.variants.map((v) => ({ url: v.url, type: 'video/mp4' })),
+        streams: entry.variants
+          .slice(0, 5)
+          .map((v) => ({ url: v.url, type: 'video/mp4' })),
       };
     })
     .sort((a, b) => a.label.localeCompare(b.label, 'nl', { numeric: true }));
+}
+
+function orderStreamsForBrowser(
+  streams: MediaStreamOption[]
+): MediaStreamOption[] {
+  if (streams.length <= 1) return streams;
+  const safari = isSafariEngine();
+  if (!safari) return streams;
+
+  // On Safari / iOS, prefer MP4 / HLS / QuickTime over WebM (older iOS Safari cannot decode VP9 WebM)
+  const score = (s: MediaStreamOption) => {
+    const t = s.type.toLowerCase();
+    if (t.includes('mp4')) return 100;
+    if (t.includes('mpegurl')) return 95;
+    if (t.includes('quicktime')) return 85;
+    if (t.includes('webm')) return 30;
+    return 50;
+  };
+  return [...streams].sort((a, b) => score(b) - score(a));
 }
 
 function getFallbackEmbedUrl(source: CartoonSource): string {
@@ -197,6 +292,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     useState<NativePlaybackState>(INITIAL_NATIVE_STATE);
   const [needsTapToPlay, setNeedsTapToPlay] = useState<boolean>(false);
   const [isBuffering, setIsBuffering] = useState<boolean>(false);
+  const [isSlowBuffer, setIsSlowBuffer] = useState<boolean>(false);
 
   const shouldAutoAdvance = isMarathonMode || Boolean(playlistPosition);
   const autoAdvanceRef = useRef(shouldAutoAdvance);
@@ -221,6 +317,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       setPlayback(INITIAL_NATIVE_STATE);
       setNeedsTapToPlay(false);
       setIsBuffering(false);
+      setIsSlowBuffer(false);
       return;
     }
 
@@ -230,10 +327,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
     setNeedsTapToPlay(false);
     setIsBuffering(false);
+    setIsSlowBuffer(false);
 
-    // 1. Wikimedia Commons: streams (WebM VP9 + QuickTime MOV) are already indexed
+    // 1. Wikimedia Commons: order streams for current browser (QuickTime/MP4 first on Safari/iOS)
     if (currentSource.platform === 'wikimedia') {
-      const streams = currentSource.mediaStreams ?? [];
+      const streams = orderStreamsForBrowser(currentSource.mediaStreams ?? []);
       if (streams.length > 0) {
         setPlayback({
           status: 'ready',
@@ -253,7 +351,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       return;
     }
 
-    // 2. PeerTube: try resolving direct MP4 stream via open PeerTube API, fallback cleanly to PeerTube embed iframe
+    // 2. PeerTube: check both data.files AND data.streamingPlaylists[].files (+ native HLS on Safari)
     if (currentSource.platform === 'peertube') {
       setPlayback({
         status: 'loading',
@@ -278,16 +376,33 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         return;
       }
 
-      fetch(apiUrl, { signal: AbortSignal.timeout(5000) })
+      fetch(apiUrl, { signal: AbortSignal.timeout(6000) })
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (cancelled) return;
-          const files: Array<{
+          type PeerTubeFile = {
             fileUrl?: string;
             resolution?: { id?: number };
-          }> = Array.isArray(data?.files) ? data.files : [];
+          };
+          type PeerTubePlaylist = {
+            playlistUrl?: string;
+            files?: PeerTubeFile[];
+          };
 
-          const mp4Files = files
+          const topFiles: PeerTubeFile[] = Array.isArray(data?.files)
+            ? data.files
+            : [];
+          const playlists: PeerTubePlaylist[] = Array.isArray(
+            data?.streamingPlaylists
+          )
+            ? data.streamingPlaylists
+            : [];
+          const playlistFiles: PeerTubeFile[] = playlists.flatMap((pl) =>
+            Array.isArray(pl.files) ? pl.files : []
+          );
+
+          const preferCompact = isMobileDevice();
+          const allMp4s = [...topFiles, ...playlistFiles]
             .filter(
               (f) =>
                 typeof f.fileUrl === 'string' &&
@@ -296,6 +411,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             )
             .sort((a, b) => {
               const score = (res = 0) => {
+                if (preferCompact) {
+                  if (res >= 360 && res <= 480) return 105;
+                  if (res > 480 && res <= 720) return 90;
+                  if (res > 0 && res < 360) return 75;
+                  return 45;
+                }
                 if (res >= 480 && res <= 720) return 100;
                 if (res > 720 && res <= 1080) return 85;
                 if (res >= 360) return 70;
@@ -304,24 +425,46 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               return score(b.resolution?.id) - score(a.resolution?.id);
             });
 
-          if (mp4Files.length > 0) {
+          const streams: MediaStreamOption[] = [];
+          const seenUrls = new Set<string>();
+          for (const f of allMp4s) {
+            if (f.fileUrl && !seenUrls.has(f.fileUrl)) {
+              seenUrls.add(f.fileUrl);
+              streams.push({ url: f.fileUrl, type: 'video/mp4' });
+            }
+          }
+
+          // Safari / iOS natively plays HLS playlists when MP4 progressive download is unavailable
+          if (isSafariEngine()) {
+            for (const pl of playlists) {
+              if (
+                typeof pl.playlistUrl === 'string' &&
+                pl.playlistUrl.startsWith('https://') &&
+                !seenUrls.has(pl.playlistUrl)
+              ) {
+                seenUrls.add(pl.playlistUrl);
+                streams.push({
+                  url: pl.playlistUrl,
+                  type: 'application/vnd.apple.mpegurl',
+                });
+              }
+            }
+          }
+
+          if (streams.length > 0) {
             setPlayback({
               status: 'ready',
               episodes: [
                 {
                   key: currentSource.videoId,
                   label: cartoon.title,
-                  streams: mp4Files.map((f) => ({
-                    url: f.fileUrl as string,
-                    type: 'video/mp4',
-                  })),
+                  streams: streams.slice(0, 4),
                 },
               ],
               activeEpisodeIndex: 0,
               activeVariantIndex: 0,
             });
           } else {
-            // HLS-only or embed-only PeerTube instance: use clean open PeerTube iframe
             setPlayback({
               status: 'fallback_embed',
               episodes: [],
@@ -345,7 +488,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       };
     }
 
-    // 3. Internet Archive: resolve direct MP4 stream(s) from public metadata API
+    // 3. Internet Archive: resolve direct CDN MP4 stream(s) from public metadata API
     setPlayback({
       status: 'loading',
       episodes: [],
@@ -383,7 +526,16 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         const files: ArchiveMetadataFile[] = Array.isArray(meta.files)
           ? meta.files
           : [];
-        const episodes = extractArchiveEpisodes(currentSource.videoId, files);
+        const serverHints: ArchiveServerHints = {
+          d1: typeof meta.d1 === 'string' ? meta.d1 : typeof meta.server === 'string' ? meta.server : undefined,
+          d2: typeof meta.d2 === 'string' ? meta.d2 : undefined,
+          dir: typeof meta.dir === 'string' ? meta.dir : undefined,
+        };
+        const episodes = extractArchiveEpisodes(
+          currentSource.videoId,
+          files,
+          serverHints
+        );
 
         if (episodes.length > 0) {
           setPlayback({
@@ -434,61 +586,21 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       ? playback.episodes[playback.activeEpisodeIndex] ?? null
       : null;
 
-  const isMultiSourceWikimedia =
-    activeSource?.platform === 'wikimedia' &&
-    Boolean(activeEpisode && activeEpisode.streams.length > 1);
-
   const activeSingleStream =
-    activeEpisode && !isMultiSourceWikimedia
+    activeEpisode
       ? activeEpisode.streams[playback.activeVariantIndex] ?? null
       : null;
 
-  const activePlaybackKey = isMultiSourceWikimedia
-    ? `wm-${activeSource?.videoId}-${playback.activeEpisodeIndex}`
-    : activeSingleStream?.url ?? '';
+  const activePlaybackKey = activeSingleStream?.url ?? '';
+  const isIOS = isIOSDevice();
 
-  // Attempt autoplay whenever a native HTML5 stream mounts; show tap-to-play overlay if mobile Safari blocks autoplay
-  useEffect(() => {
-    if (!activePlaybackKey) return;
-    const videoEl = videoRef.current;
-    if (!videoEl) return;
-
-    setNeedsTapToPlay(false);
-    setIsBuffering(true);
-
-    const playPromise = videoEl.play();
-    if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise
-        .then(() => {
-          setNeedsTapToPlay(false);
-        })
-        .catch(() => {
-          setNeedsTapToPlay(true);
-          setIsBuffering(false);
-        });
-    }
-  }, [activePlaybackKey]);
-
-  const handleManualVideoPlay = () => {
-    const videoEl = videoRef.current;
-    if (!videoEl) return;
-    setNeedsTapToPlay(false);
-    const playPromise = videoEl.play();
-    if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise.catch(() => {
-        setNeedsTapToPlay(true);
-      });
-    }
-  };
-
-  const handleNativeVideoError = () => {
+  // Advance to the next stream variant (or open iframe fallback) when a stream errors or stalls
+  const advanceToFallbackStream = () => {
     setIsBuffering(false);
+    setIsSlowBuffer(false);
     if (!activeEpisode || !activeSource || !cartoon) return;
 
-    if (
-      !isMultiSourceWikimedia &&
-      playback.activeVariantIndex + 1 < activeEpisode.streams.length
-    ) {
+    if (playback.activeVariantIndex + 1 < activeEpisode.streams.length) {
       setPlayback((prev) => ({
         ...prev,
         activeVariantIndex: prev.activeVariantIndex + 1,
@@ -501,11 +613,117 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       return;
     }
 
-    // Fallback to open iframe embed (Internet Archive or PeerTube)
     setPlayback((prev) => ({
       ...prev,
       status: 'fallback_embed',
     }));
+  };
+
+  const advanceToFallbackRef = useRef(advanceToFallbackStream);
+  advanceToFallbackRef.current = advanceToFallbackStream;
+
+  // On iOS Safari, unmuted autoplay after an async metadata fetch hangs indefinitely in buffering state.
+  // Show a crisp direct tap-to-play button immediately on iOS so videoEl.play() runs inside a real user tap.
+  // On desktop / Android, attempt autoplay and fall back to tap-to-play quickly if blocked.
+  useEffect(() => {
+    if (!activePlaybackKey) return;
+    const videoEl = videoRef.current;
+    if (!videoEl) return;
+
+    setIsSlowBuffer(false);
+
+    if (isIOS) {
+      setNeedsTapToPlay(true);
+      setIsBuffering(false);
+      return;
+    }
+
+    setNeedsTapToPlay(false);
+    setIsBuffering(true);
+
+    let cancelled = false;
+    const autoplayGuard = window.setTimeout(() => {
+      if (cancelled) return;
+      if (videoEl.paused && videoEl.readyState < 2) {
+        setNeedsTapToPlay(true);
+        setIsBuffering(false);
+      }
+    }, 3500);
+
+    const playPromise = videoEl.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise
+        .then(() => {
+          if (cancelled) return;
+          window.clearTimeout(autoplayGuard);
+          setNeedsTapToPlay(false);
+        })
+        .catch(() => {
+          if (cancelled) return;
+          window.clearTimeout(autoplayGuard);
+          setNeedsTapToPlay(true);
+          setIsBuffering(false);
+        });
+    }
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(autoplayGuard);
+    };
+  }, [activePlaybackKey, isIOS]);
+
+  // Stall / slow-server watchdog: never let a stream spin endlessly without delivering a frame
+  useEffect(() => {
+    if (!isBuffering || needsTapToPlay || playback.status !== 'ready') {
+      setIsSlowBuffer(false);
+      return;
+    }
+
+    const slowTimer = window.setTimeout(() => {
+      setIsSlowBuffer(true);
+    }, 4000);
+
+    const stallTimer = window.setTimeout(() => {
+      const videoEl = videoRef.current;
+      if (!videoEl) return;
+      // If still no playable video frame after 10 seconds of active loading, switch variant / fallback
+      if (videoEl.readyState < 2 && videoEl.currentTime === 0) {
+        advanceToFallbackRef.current();
+      }
+    }, 10000);
+
+    return () => {
+      window.clearTimeout(slowTimer);
+      window.clearTimeout(stallTimer);
+    };
+  }, [isBuffering, needsTapToPlay, playback.status, activePlaybackKey]);
+
+  const handleManualVideoPlay = () => {
+    const videoEl = videoRef.current;
+    if (!videoEl) return;
+    setNeedsTapToPlay(false);
+    setIsBuffering(true);
+    setIsSlowBuffer(false);
+
+    if (videoEl.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) {
+      videoEl.load();
+    }
+
+    const playPromise = videoEl.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise
+        .then(() => {
+          setNeedsTapToPlay(false);
+        })
+        .catch(() => {
+          setNeedsTapToPlay(true);
+          setIsBuffering(false);
+        });
+    }
+  };
+
+  const handleNativeVideoError = () => {
+    advanceToFallbackStream();
   };
 
   const handleNativeVideoEnded = () => {
@@ -624,23 +842,48 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       );
     }
 
-    if (playback.status === 'ready' && activeEpisode) {
+    if (playback.status === 'ready' && activeEpisode && activeSingleStream) {
       return (
         <div className="relative w-full h-full bg-black">
           <video
             ref={videoRef}
             key={activePlaybackKey}
-            src={isMultiSourceWikimedia ? undefined : activeSingleStream?.url}
+            src={activeSingleStream.url}
             poster={cartoon.thumbnailUrl || undefined}
             controls
             playsInline
-            autoPlay
-            preload="metadata"
-            onLoadedData={() => setIsBuffering(false)}
-            onCanPlay={() => setIsBuffering(false)}
-            onWaiting={() => setIsBuffering(true)}
+            autoPlay={!isIOS}
+            preload={isIOS ? 'metadata' : 'auto'}
+            onLoadedMetadata={() => {
+              if (!isIOS) setIsBuffering(false);
+            }}
+            onLoadedData={() => {
+              setIsBuffering(false);
+              setIsSlowBuffer(false);
+            }}
+            onCanPlay={() => {
+              setIsBuffering(false);
+              setIsSlowBuffer(false);
+            }}
+            onCanPlayThrough={() => {
+              setIsBuffering(false);
+              setIsSlowBuffer(false);
+            }}
+            onTimeUpdate={(e) => {
+              if (e.currentTarget.currentTime > 0) {
+                setIsBuffering(false);
+                setIsSlowBuffer(false);
+              }
+            }}
+            onWaiting={() => {
+              const videoEl = videoRef.current;
+              if (videoEl && !videoEl.paused) {
+                setIsBuffering(true);
+              }
+            }}
             onPlaying={() => {
               setIsBuffering(false);
+              setIsSlowBuffer(false);
               setNeedsTapToPlay(false);
               onPlayStateChange(true);
             }}
@@ -648,21 +891,29 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               setNeedsTapToPlay(false);
               onPlayStateChange(true);
             }}
-            onPause={() => onPlayStateChange(false)}
+            onPause={() => {
+              setIsBuffering(false);
+              setIsSlowBuffer(false);
+              onPlayStateChange(false);
+            }}
             onEnded={handleNativeVideoEnded}
             onError={handleNativeVideoError}
             className="w-full h-full bg-black object-contain"
             aria-label={cartoon.title}
-          >
-            {isMultiSourceWikimedia &&
-              activeEpisode.streams.map((stream) => (
-                <source key={stream.url} src={stream.url} type={stream.type} />
-              ))}
-          </video>
+          />
 
           {isBuffering && !needsTapToPlay && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25">
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/35 pointer-events-none">
               <Loader2 className="h-9 w-9 text-[#E0B44C] animate-spin drop-shadow" />
+              {isSlowBuffer && (
+                <button
+                  type="button"
+                  onClick={advanceToFallbackStream}
+                  className="pointer-events-auto px-3.5 py-1.5 rounded-md bg-black/80 border border-[#E0B44C]/40 text-xs font-medium text-[#F5EFE6] hover:bg-[#1D1619] transition-colors cursor-pointer"
+                >
+                  Andere stream / speler proberen
+                </button>
+              )}
             </div>
           )}
 
@@ -670,7 +921,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             <button
               type="button"
               onClick={handleManualVideoPlay}
-              className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/55 hover:bg-black/45 transition-colors cursor-pointer"
+              className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/45 hover:bg-black/35 transition-colors cursor-pointer"
               aria-label={`Start ${cartoon.title}`}
             >
               <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#E0B44C] text-[#120E10] shadow-[0_8px_32px_rgba(0,0,0,0.65)]">
