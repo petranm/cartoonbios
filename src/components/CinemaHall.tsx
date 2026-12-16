@@ -6,6 +6,7 @@ interface CinemaHallProps {
   isPlaying: boolean;
   isDrawerOpen: boolean;
   isTheaterFullscreen: boolean;
+  isLandscapeTheater: boolean;
   isMarathonMode: boolean;
   favoritesCount: number;
   playlistCount: number;
@@ -21,6 +22,7 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
   isPlaying,
   isDrawerOpen,
   isTheaterFullscreen,
+  isLandscapeTheater,
   isMarathonMode,
   favoritesCount,
   playlistCount,
@@ -31,19 +33,20 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
   onToggleMarathon,
   children,
 }) => {
+  const isImmersiveStage = isTheaterFullscreen || isLandscapeTheater;
   // Lights dim smoothly when a cartoon plays AND the catalog drawer is closed
-  const lightsDimmed = isPlaying && !isDrawerOpen && !isTheaterFullscreen;
+  const lightsDimmed = isPlaying && !isDrawerOpen && !isImmersiveStage;
 
   return (
     <div
       className={
-        isTheaterFullscreen
-          ? 'min-h-screen bg-black'
+        isImmersiveStage
+          ? 'min-h-[100dvh] bg-[#0B090A]'
           : 'relative min-h-[100dvh] [@media(min-width:768px)_and_(min-height:560px)]:h-[100dvh] [@media(min-width:768px)_and_(min-height:560px)]:overflow-hidden flex flex-col bg-[#0B090A] text-[#F5EFE6] overflow-x-hidden'
       }
     >
       {/* Top 3-Zone Header Bar (fits cleanly on 360px+ mobile, tablet & desktop without clipping) */}
-      {!isTheaterFullscreen && (
+      {!isImmersiveStage && (
         <header
           className={`relative z-30 shrink-0 border-b border-[#E0B44C]/15 bg-[#110D0E]/95 backdrop-blur-sm lights-transition transition-opacity duration-700 ${
             lightsDimmed ? 'opacity-35 hover:opacity-100' : 'opacity-100'
@@ -133,13 +136,13 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
       {/* Auditorium Stage Area */}
       <main
         className={
-          isTheaterFullscreen
+          isImmersiveStage
             ? ''
             : 'relative flex-1 min-h-0 flex flex-col items-center justify-between'
         }
       >
         {/* Ambient Hall Light Overlay (dims smoothly during playback) */}
-        {!isTheaterFullscreen && (
+        {!isImmersiveStage && (
           <div
             aria-hidden="true"
             className={`pointer-events-none fixed inset-0 z-10 lights-transition transition-opacity duration-700 ${
@@ -149,7 +152,7 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
         )}
 
         {/* Warm Theater Wall Sconces (soft golden glow when hall lights are on) */}
-        {!isTheaterFullscreen && (
+        {!isImmersiveStage && (
           <div
             aria-hidden="true"
             className={`pointer-events-none absolute inset-x-0 top-0 h-[480px] lights-transition transition-opacity duration-700 ${
@@ -165,18 +168,18 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
         {/* Screen Stage Container — adaptively constrained by BOTH viewport width and height so the entire theater fits on one screen */}
         <div
           className={
-            isTheaterFullscreen
+            isImmersiveStage
               ? ''
               : 'relative z-20 w-full mx-auto my-auto px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-3 pb-2 md:max-w-[min(1080px,calc(max(260px,100dvh_-_292px)_*_1.7778_+_160px))] lg:max-w-[min(1260px,calc(max(280px,100dvh_-_244px)_*_1.7778_+_224px))]'
           }
         >
-          {/* Central Silver Screen & Video Player (keeps constant React depth across fullscreen toggle) */}
-          <div className={isTheaterFullscreen ? '' : 'relative z-10'}>
+          {/* Central Silver Screen & Video Player (keeps constant React depth across fullscreen & landscape rotation) */}
+          <div className={isImmersiveStage ? '' : 'relative z-10'}>
             {children}
           </div>
 
           {/* Mobile & Tablet Quick Controls Bar */}
-          {!isTheaterFullscreen && (
+          {!isImmersiveStage && (
             <div className="mt-2.5 flex lg:hidden flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
@@ -210,7 +213,7 @@ export const CinemaHall: React.FC<CinemaHallProps> = ({
         </div>
 
         {/* 2 Rows of Vintage Cinema Seats Silhouette at the Bottom */}
-        {!isTheaterFullscreen && (
+        {!isImmersiveStage && (
           <div
             aria-hidden="true"
             className={`pointer-events-none relative z-20 shrink-0 w-full mt-auto pt-1 lights-transition transition-opacity duration-700 ${

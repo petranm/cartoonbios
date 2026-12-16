@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Check,
   Film,
+  Heart,
+  ListPlus,
   Loader2,
   Maximize2,
   Minimize2,
@@ -53,12 +56,17 @@ interface VideoPlayerProps {
   isPlaying: boolean;
   curtainsOpen: boolean;
   isTheaterFullscreen: boolean;
+  isLandscapeTheater: boolean;
   isMarathonMode: boolean;
+  isFavorite: boolean;
+  isInPlaylist: boolean;
   playlistPosition: { index: number; total: number } | null;
   catalogCount: number;
   onPlayStateChange: (playing: boolean) => void;
   onSwitchSource: (source: CartoonSource) => void;
   onSourceUnavailable: (cartoonId: string, source: CartoonSource) => void;
+  onToggleFavorite: () => void;
+  onTogglePlaylist: () => void;
   onNextCartoon: () => void;
   onOpenCatalog: () => void;
   onToggleFullscreen: () => void;
@@ -275,12 +283,17 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   isPlaying,
   curtainsOpen,
   isTheaterFullscreen,
+  isLandscapeTheater,
   isMarathonMode,
+  isFavorite,
+  isInPlaylist,
   playlistPosition,
   catalogCount,
   onPlayStateChange,
   onSwitchSource,
   onSourceUnavailable,
+  onToggleFavorite,
+  onTogglePlaylist,
   onNextCartoon,
   onOpenCatalog,
   onToggleFullscreen,
@@ -951,28 +964,35 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   };
 
   const hasActiveMedia = Boolean(cartoon && activeSource);
+  const showProsceniumChrome = !isTheaterFullscreen;
 
   return (
     <div
       className={
         isTheaterFullscreen
           ? 'fixed inset-0 z-50 w-screen h-[100dvh] bg-black overflow-hidden'
+          : isLandscapeTheater
+          ? 'fixed inset-0 z-30 w-screen h-[100dvh] bg-[#0B090A] flex flex-col overflow-hidden'
           : 'relative w-full flex flex-col'
       }
     >
-      {/* Velvet Proscenium Box framing ONLY the Silver Screen (never covering the control strip below) */}
+      {/* Velvet Proscenium Box framing ONLY the Silver Screen (expands edge-to-edge with slim velvet curtains in mobile landscape) */}
       <div
         className={
           isTheaterFullscreen
             ? 'w-full h-full'
+            : isLandscapeTheater
+            ? 'relative flex-1 min-h-0 w-full h-full flex flex-col overflow-hidden bg-[#0E0A0B]'
             : 'relative rounded-lg overflow-hidden bg-[#0E0A0B] border border-[#E0B44C]/18 shadow-[0_24px_80px_rgba(0,0,0,0.85)]'
         }
       >
         {/* Top Velvet Valance */}
-        {!isTheaterFullscreen && (
+        {showProsceniumChrome && (
           <div
             aria-hidden="true"
-            className="relative z-30 h-4 sm:h-5 w-full velvet-valance border-b border-[#E0B44C]/25"
+            className={`relative z-30 w-full shrink-0 velvet-valance border-b border-[#E0B44C]/25 ${
+              isLandscapeTheater ? 'h-2.5' : 'h-4 sm:h-5'
+            }`}
           />
         )}
 
@@ -981,34 +1001,46 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           className={
             isTheaterFullscreen
               ? 'w-full h-full'
+              : isLandscapeTheater
+              ? 'relative flex-1 min-h-0 w-full px-7 py-2 flex items-center justify-center'
               : 'relative px-4 sm:px-10 md:px-14 lg:px-20 py-2.5 sm:py-4'
           }
         >
-          {/* Left Velvet Curtain (flush frame so zero text/video is ever hidden) */}
-          {!isTheaterFullscreen && (
+          {/* Left Velvet Curtain (slim decorative frame in landscape, dramatic curtains in normal hall) */}
+          {showProsceniumChrome && (
             <div
               aria-hidden="true"
-              className={`pointer-events-none absolute top-0 bottom-0 left-0 w-4 sm:w-14 md:w-20 lg:w-28 z-20 velvet-curtain-left curtain-transition transition-transform duration-700 ease-out ${
-                curtainsOpen ? '-translate-x-[75%]' : 'translate-x-0'
-              }`}
+              className={
+                isLandscapeTheater
+                  ? 'pointer-events-none absolute top-0 bottom-0 left-0 w-7 z-20 velvet-curtain-left'
+                  : `pointer-events-none absolute top-0 bottom-0 left-0 w-4 sm:w-14 md:w-20 lg:w-28 z-20 velvet-curtain-left curtain-transition transition-transform duration-700 ease-out ${
+                      curtainsOpen ? '-translate-x-[75%]' : 'translate-x-0'
+                    }`
+              }
             />
           )}
 
           {/* Right Velvet Curtain */}
-          {!isTheaterFullscreen && (
+          {showProsceniumChrome && (
             <div
               aria-hidden="true"
-              className={`pointer-events-none absolute top-0 bottom-0 right-0 w-4 sm:w-14 md:w-20 lg:w-28 z-20 velvet-curtain-right curtain-transition transition-transform duration-700 ease-out ${
-                curtainsOpen ? 'translate-x-[75%]' : 'translate-x-0'
-              }`}
+              className={
+                isLandscapeTheater
+                  ? 'pointer-events-none absolute top-0 bottom-0 right-0 w-7 z-20 velvet-curtain-right'
+                  : `pointer-events-none absolute top-0 bottom-0 right-0 w-4 sm:w-14 md:w-20 lg:w-28 z-20 velvet-curtain-right curtain-transition transition-transform duration-700 ease-out ${
+                      curtainsOpen ? 'translate-x-[75%]' : 'translate-x-0'
+                    }`
+              }
             />
           )}
 
-          {/* Silver Screen Frame (single persistent mount across normal & fullscreen) */}
+          {/* Silver Screen Frame (single persistent mount across normal, landscape & fullscreen) */}
           <div
             className={
               isTheaterFullscreen
                 ? 'relative z-10 w-full h-full bg-black overflow-hidden'
+                : isLandscapeTheater
+                ? 'relative z-10 w-full h-full bg-[#070607] rounded-md overflow-hidden border border-[#E0B44C]/35 shadow-[0_0_50px_rgba(245,239,230,0.08)]'
                 : `relative z-10 w-full ${
                     hasActiveMedia
                       ? 'aspect-video'
@@ -1018,12 +1050,112 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           >
             {renderActiveMedia()}
           </div>
+
+          {/* Discreet Floating Quick Actions in Mobile Landscape (add to playlist / favorite / next / program) */}
+          {isLandscapeTheater && cartoon && (
+            <div className="absolute top-3.5 right-9 z-40 flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onTogglePlaylist}
+                aria-label={
+                  isInPlaylist
+                    ? 'Verwijder uit afspeellijst'
+                    : 'Voeg toe aan afspeellijst'
+                }
+                title={
+                  isInPlaylist
+                    ? 'In afspeellijst — tik om te verwijderen'
+                    : 'Toevoegen aan afspeellijst'
+                }
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border text-[11px] font-semibold backdrop-blur-sm transition-colors cursor-pointer ${
+                  isInPlaylist
+                    ? 'bg-[#E0B44C] border-[#E0B44C] text-[#120E10]'
+                    : 'bg-black/65 border-[#E0B44C]/35 text-[#F5EFE6] hover:bg-black/80'
+                }`}
+              >
+                {isInPlaylist ? (
+                  <Check className="h-3.5 w-3.5 shrink-0" />
+                ) : (
+                  <ListPlus className="h-3.5 w-3.5 text-[#E0B44C] shrink-0" />
+                )}
+                <span>{isInPlaylist ? 'In lijst' : '+ Lijst'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onToggleFavorite}
+                aria-label={
+                  isFavorite
+                    ? 'Verwijder uit favorieten'
+                    : 'Voeg toe aan favorieten'
+                }
+                className={`inline-flex items-center justify-center p-1.5 rounded-md border backdrop-blur-sm transition-colors cursor-pointer ${
+                  isFavorite
+                    ? 'bg-[#6B0F1A]/90 border-[#C93B4B] text-[#F5EFE6]'
+                    : 'bg-black/65 border-white/20 text-[#D6C9BC] hover:text-[#F5EFE6]'
+                }`}
+              >
+                <Heart
+                  className={`h-3.5 w-3.5 ${isFavorite ? 'fill-current' : ''}`}
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={onNextCartoon}
+                disabled={catalogCount === 0}
+                aria-label="Volgende cartoon"
+                title="Volgende cartoon"
+                className="inline-flex items-center justify-center p-1.5 rounded-md bg-black/65 border border-white/20 text-[#F5EFE6] hover:bg-black/80 backdrop-blur-sm transition-colors cursor-pointer"
+              >
+                <SkipForward className="h-3.5 w-3.5 text-[#E0B44C]" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenCatalog}
+                aria-label="Open programma"
+                title="Programma & afspeellijst"
+                className="inline-flex items-center justify-center p-1.5 rounded-md bg-black/65 border border-white/20 text-[#F5EFE6] hover:bg-black/80 backdrop-blur-sm transition-colors cursor-pointer"
+              >
+                <Tv className="h-3.5 w-3.5 text-[#E0B44C]" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Menu-free fullscreen exit button: hidden until hover/focus on desktop, subtle corner tap on touch */}
+      {/* Menu-free fullscreen corner actions: hidden until hover/focus on desktop, subtle corner tap on touch */}
       {isTheaterFullscreen && (
-        <div className="group fixed top-0 right-0 z-50 p-3">
+        <div className="group fixed top-0 right-0 z-50 p-3 flex items-center gap-2">
+          {cartoon && (
+            <button
+              type="button"
+              onClick={onTogglePlaylist}
+              title={
+                isInPlaylist
+                  ? 'Verwijder uit afspeellijst'
+                  : 'Toevoegen aan afspeellijst'
+              }
+              aria-label={
+                isInPlaylist
+                  ? 'Verwijder uit afspeellijst'
+                  : 'Toevoegen aan afspeellijst'
+              }
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-md border text-xs font-medium opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-65 transition-opacity duration-200 cursor-pointer backdrop-blur-sm ${
+                isInPlaylist
+                  ? 'bg-[#E0B44C] border-[#E0B44C] text-[#120E10]'
+                  : 'bg-black/75 border-white/20 text-white/90'
+              }`}
+            >
+              {isInPlaylist ? (
+                <Check className="h-3.5 w-3.5" />
+              ) : (
+                <ListPlus className="h-3.5 w-3.5 text-[#E0B44C]" />
+              )}
+              <span>{isInPlaylist ? 'In afspeellijst' : '+ Afspeellijst'}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onToggleFullscreen}
@@ -1037,8 +1169,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         </div>
       )}
 
-      {/* Control Strip Directly Below Proscenium (always unobstructed on mobile & desktop) */}
-      {!isTheaterFullscreen && (
+      {/* Control Strip Directly Below Proscenium (always unobstructed in normal portrait & desktop view) */}
+      {!isTheaterFullscreen && !isLandscapeTheater && (
         <div className="mt-2.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 sm:gap-3 px-3 sm:px-4 py-2.5 rounded-md bg-[#161113]/95 border border-[#E0B44C]/18">
           <div className="min-w-0 flex-1">
             {cartoon && activeSource ? (
@@ -1134,13 +1266,65 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               </div>
             )}
 
+            {/* Add / Remove Active Cartoon from Playlist right while watching */}
+            {cartoon && (
+              <button
+                type="button"
+                onClick={onTogglePlaylist}
+                className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-md border text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  isInPlaylist
+                    ? 'bg-[#E0B44C]/18 border-[#E0B44C] text-[#E0B44C] hover:bg-[#E0B44C]/25'
+                    : 'bg-[#221A1D] border-[#E0B44C]/25 text-[#F5EFE6] hover:bg-[#2E2327]'
+                }`}
+                title={
+                  isInPlaylist
+                    ? 'Verwijder huidige cartoon uit afspeellijst'
+                    : 'Voeg huidige cartoon toe aan afspeellijst'
+                }
+              >
+                {isInPlaylist ? (
+                  <Check className="h-3.5 w-3.5" />
+                ) : (
+                  <ListPlus className="h-3.5 w-3.5 text-[#E0B44C]" />
+                )}
+                <span>{isInPlaylist ? 'In afspeellijst' : '+ Afspeellijst'}</span>
+              </button>
+            )}
+
+            {/* Favorite Toggle while watching */}
+            {cartoon && (
+              <button
+                type="button"
+                onClick={onToggleFavorite}
+                aria-label={
+                  isFavorite
+                    ? 'Verwijder uit favorieten'
+                    : 'Voeg toe aan favorieten'
+                }
+                title={
+                  isFavorite
+                    ? 'Verwijder uit favorieten'
+                    : 'Voeg toe aan favorieten'
+                }
+                className={`inline-flex items-center justify-center min-h-[36px] min-w-[36px] p-1.5 rounded-md border transition-colors shrink-0 cursor-pointer ${
+                  isFavorite
+                    ? 'bg-[#6B0F1A]/80 border-[#C93B4B] text-[#F5EFE6]'
+                    : 'bg-[#221A1D] border-[#F5EFE6]/15 text-[#D6C9BC] hover:text-[#F5EFE6] hover:bg-[#2E2327]'
+                }`}
+              >
+                <Heart
+                  className={`h-3.5 w-3.5 ${isFavorite ? 'fill-current' : ''}`}
+                />
+              </button>
+            )}
+
             {/* Next Cartoon (playlist next or random next) */}
             {cartoon && (
               <button
                 type="button"
                 onClick={onNextCartoon}
                 disabled={catalogCount === 0}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#221A1D] border border-[#E0B44C]/25 text-xs font-medium text-[#F5EFE6] hover:bg-[#2E2327] disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-md bg-[#221A1D] border border-[#E0B44C]/25 text-xs font-medium text-[#F5EFE6] hover:bg-[#2E2327] disabled:opacity-40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 title={
                   playlistPosition
                     ? 'Speel de volgende cartoon uit de afspeellijst'
@@ -1157,7 +1341,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               <button
                 type="button"
                 onClick={onStop}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#221A1D] border border-[#F5EFE6]/15 text-xs font-medium text-[#D6C9BC] hover:bg-[#2E2327] hover:text-[#F5EFE6] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-md bg-[#221A1D] border border-[#F5EFE6]/15 text-xs font-medium text-[#D6C9BC] hover:bg-[#2E2327] hover:text-[#F5EFE6] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 title="Stop video en zet zaallicht weer aan"
               >
                 <Square className="h-3.5 w-3.5" />

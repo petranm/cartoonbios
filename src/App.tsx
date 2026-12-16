@@ -71,6 +71,11 @@ export default function App() {
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('catalog');
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [isTheaterFullscreen, setIsTheaterFullscreen] = useState<boolean>(false);
+  const [isMobileLandscape, setIsMobileLandscape] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia('(orientation: landscape) and (max-height: 540px)')
+      .matches;
+  });
   const [isMarathonMode, setIsMarathonMode] = useState<boolean>(false);
 
   const [isIndexing, setIsIndexing] = useState<boolean>(false);
@@ -511,6 +516,28 @@ export default function App() {
     });
   }, []);
 
+  // Track mobile landscape orientation so rotating the phone expands the cinema screen with slim velvet curtains
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia(
+      '(orientation: landscape) and (max-height: 540px)'
+    );
+    const update = () => {
+      setIsMobileLandscape(
+        mq.matches || (window.innerWidth > window.innerHeight && window.innerHeight <= 540)
+      );
+    };
+    update();
+    mq.addEventListener?.('change', update);
+    window.addEventListener('resize', update);
+    window.addEventListener('orientationchange', update);
+    return () => {
+      mq.removeEventListener?.('change', update);
+      window.removeEventListener('resize', update);
+      window.removeEventListener('orientationchange', update);
+    };
+  }, []);
+
   const handleToggleFullscreen = useCallback(() => {
     setIsTheaterFullscreen((prev) => {
       const next = !prev;
@@ -630,12 +657,18 @@ export default function App() {
     [handleNextCartoon]
   );
 
+  const isLandscapeTheater =
+    isMobileLandscape &&
+    Boolean(selectedCartoon && activeSource) &&
+    !isTheaterFullscreen;
+
   return (
     <>
       <CinemaHall
         isPlaying={isPlaying}
         isDrawerOpen={isDrawerOpen}
         isTheaterFullscreen={isTheaterFullscreen}
+        isLandscapeTheater={isLandscapeTheater}
         isMarathonMode={isMarathonMode}
         favoritesCount={favorites.size}
         playlistCount={playlistCartoons.length}
@@ -657,7 +690,14 @@ export default function App() {
           isPlaying={isPlaying}
           curtainsOpen={isPlaying && !isDrawerOpen}
           isTheaterFullscreen={isTheaterFullscreen}
+          isLandscapeTheater={isLandscapeTheater}
           isMarathonMode={isMarathonMode}
+          isFavorite={
+            selectedCartoon ? favorites.has(selectedCartoon.id) : false
+          }
+          isInPlaylist={
+            selectedCartoon ? playlistSet.has(selectedCartoon.id) : false
+          }
           playlistPosition={playlistPosition}
           catalogCount={cartoons.length}
           onPlayStateChange={setIsPlaying}
@@ -666,6 +706,16 @@ export default function App() {
             setIsPlaying(true);
           }}
           onSourceUnavailable={handleSourceUnavailable}
+          onToggleFavorite={() => {
+            if (selectedCartoon) {
+              handleToggleFavorite(selectedCartoon.id);
+            }
+          }}
+          onTogglePlaylist={() => {
+            if (selectedCartoon) {
+              handleTogglePlaylistItem(selectedCartoon.id);
+            }
+          }}
           onNextCartoon={handleNextCartoon}
           onOpenCatalog={() => {
             setDrawerTab('catalog');
