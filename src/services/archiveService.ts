@@ -119,10 +119,34 @@ const STUDIO_QUERIES: Array<{ studio: StudioId; query: string; rows: number }> =
     rows: 30,
     query: `title:("Pink Panther" OR "Pink Panter" OR "Roze Panter" OR "DePatie-Freleng") AND mediatype:texts AND format:("MPEG4" OR "h.264") ${RESTRICTED_QUERY_EXCLUSION} NOT title:("Strikes Again" OR "Shot in the Dark" OR "Peter Sellers" OR "Steve Martin" OR Panzer OR Broadcast OR Commercials OR Longplay)`,
   },
+
+  // Tom & Jerry (incl. Spike & Tyke, Nibbles, Tuffy)
+  {
+    studio: 'tom_jerry',
+    rows: 100,
+    query: `(title:("Tom and Jerry" OR "Tom & Jerry" OR "Tom en Jerry" OR "Tom y Jerry" OR "Tom Jerry" OR "Spike and Tyke") OR subject:("Tom and Jerry")) AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:(Broadcast OR Commercials OR Longplay OR Gameplay OR Soundtrack)`,
+  },
+  {
+    studio: 'tom_jerry',
+    rows: 30,
+    query: `title:("Tom and Jerry" OR "Tom & Jerry") AND mediatype:texts AND format:("MPEG4" OR "h.264") ${RESTRICTED_QUERY_EXCLUSION} NOT title:(Broadcast OR Commercials OR Longplay)`,
+  },
+
+  // The Flintstones / Flinstones (incl. Fred Flintstone, Barney Rubble, Wilma, Betty, Pebbles, Bamm-Bamm, Dino)
+  {
+    studio: 'flintstones',
+    rows: 95,
+    query: `(title:("Flintstones" OR "Flinstones" OR "Flintstone" OR "Fred Flintstone" OR "Barney Rubble" OR "Wilma Flintstone" OR "Betty Rubble" OR "Bamm-Bamm" OR "The Rubbles") OR subject:("Flintstones" OR "The Flintstones")) AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:(Winston OR Cigarette OR Commercial OR Commercials OR Broadcast OR Longplay OR Tobacco OR "DVD Transfer" OR "How Many Have you Seen")`,
+  },
+  {
+    studio: 'flintstones',
+    rows: 30,
+    query: `title:("Flintstones" OR "Flinstones" OR "Fred Flintstone" OR "Barney Rubble") AND mediatype:texts AND format:("MPEG4" OR "h.264") ${RESTRICTED_QUERY_EXCLUSION} NOT title:(Winston OR Cigarette OR Commercial OR Commercials OR Broadcast OR Longplay)`,
+  },
 ];
 
 const JUNK_TITLE_PATTERN =
-  /\b(soundtrack only|audiobook|pdf|morning news|longplay|gamevideoarchive|recorded vhs|vhs tape|vhs opening|vhs promos|closing to|opening and closing|commercial collection|commercials only|podcast|apollo 10|lunar module|speedmaster|strikes again|shot in the dark|return of the pink panther|revenge of the pink panther|trail of the pink panther|curse of the pink panther|son of the pink panther|peter sellers|steve martin|jet li|kiss of the dragon|barbie and the rockers|walt disney world|dream street|saxophone cover|piano cover|rosaroten panzer|theme song|tv intro|cbs promo|disney 100 promo|promotion video|trailer)\b/i;
+  /\b(soundtrack only|audiobook|pdf|morning news|longplay|gamevideoarchive|recorded vhs|vhs tape|vhs opening|vhs promos|tv promos|closing to|opening and closing|commercial collection|commercials only|winston|cigarette|commecial|tobacco|dvd transfer|television recordings|dvr recording|how many have you seen|podcast|apollo 10|lunar module|speedmaster|strikes again|shot in the dark|return of the pink panther|revenge of the pink panther|trail of the pink panther|curse of the pink panther|son of the pink panther|peter sellers|steve martin|jet li|kiss of the dragon|barbie and the rockers|walt disney world|dream street|saxophone cover|piano cover|rosaroten panzer|theme song|tv intro|cbs promo|disney 100 promo|promotion video|trailer)\b/i;
 
 const PLAYABLE_VIDEO_FORMAT_PATTERN = /(mp4|h\.264|mpeg4)/i;
 

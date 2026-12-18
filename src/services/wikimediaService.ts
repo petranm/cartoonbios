@@ -42,10 +42,12 @@ const WIKIMEDIA_QUERIES: Array<{ studio: StudioId; query: string }> = [
   { studio: 'disney', query: '"Dagobert Duck" OR "Scrooge McDuck" OR "DuckTales" filetype:video' },
   { studio: 'peanuts', query: '"Snoopy" OR "Charlie Brown" OR "Peanuts" cartoon filetype:video' },
   { studio: 'pink_panther', query: '"Pink Panther" OR "Pink Panter" OR "Roze Panter" OR "DePatie-Freleng" cartoon filetype:video' },
+  { studio: 'tom_jerry', query: '"Tom and Jerry" OR "Tom & Jerry" filetype:video' },
+  { studio: 'flintstones', query: '"Flintstones" OR "Flinstones" OR "Fred Flintstone" OR "Barney Rubble" filetype:video' },
 ];
 
 const JUNK_PATTERN =
-  /\b(multiversus|trailer|gameplay|walkthrough|interview|speech|parade|cosplay|disneyland|disney world|theme park|roller ?coaster|fireworks|toy|unboxing|news|documentary|apollo|lunar module|speedmaster|saxophone|piano cover|theme song|concert)\b/i;
+  /\b(multiversus|trailer|gameplay|walkthrough|interview|speech|parade|cosplay|disneyland|disney world|theme park|roller ?coaster|fireworks|toy|unboxing|news|documentary|apollo|lunar module|speedmaster|saxophone|piano cover|theme song|concert|winston|cigarette|tobacco|commercial)\b/i;
 
 function stripHtmlTags(raw: string): string {
   return raw
@@ -126,8 +128,11 @@ export async function fetchWikimediaCartoons(): Promise<{
   const errors: string[] = [];
   const seenTitles = new Set<string>();
 
-  await Promise.all(
-    WIKIMEDIA_QUERIES.map(async ({ studio, query }) => {
+  const BATCH_SIZE = 3;
+  for (let i = 0; i < WIKIMEDIA_QUERIES.length; i += BATCH_SIZE) {
+    const batch = WIKIMEDIA_QUERIES.slice(i, i + BATCH_SIZE);
+    await Promise.all(
+      batch.map(async ({ studio, query }) => {
       try {
         const params = new URLSearchParams({
           action: 'query',
@@ -202,8 +207,12 @@ export async function fetchWikimediaCartoons(): Promise<{
         const msg = err instanceof Error ? err.message : 'Netwerkfout';
         errors.push(`Wikimedia (${studio}): ${msg}`);
       }
-    })
-  );
+      })
+    );
+    if (i + BATCH_SIZE < WIKIMEDIA_QUERIES.length) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+  }
 
   return { items, errors };
 }

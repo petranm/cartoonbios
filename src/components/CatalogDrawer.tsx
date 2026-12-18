@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowDown,
@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import {
   CartoonItem,
+  CHARACTER_LABELS,
+  CharacterId,
   FilterState,
   PLATFORM_LABELS,
   SourcePlatform,
@@ -29,6 +31,7 @@ import {
   THEME_LABELS,
   ThemeId,
 } from '../types/cartoon';
+import { detectCharacters } from '../utils/characters';
 
 export type DrawerTab = 'catalog' | 'playlist';
 
@@ -67,6 +70,27 @@ const STUDIO_OPTIONS: Array<{ value: StudioId | 'alle'; label: string }> = [
   { value: 'disney', label: 'Disney' },
   { value: 'peanuts', label: 'Snoopy / Peanuts' },
   { value: 'pink_panther', label: 'Pink Panther' },
+  { value: 'tom_jerry', label: 'Tom & Jerry' },
+  { value: 'flintstones', label: 'The Flintstones' },
+];
+
+const CHARACTER_ORDER: CharacterId[] = [
+  'bugs_bunny',
+  'daffy_duck',
+  'road_runner',
+  'tweety_sylvester',
+  'porky_pig',
+  'donald_duck',
+  'mickey_mouse',
+  'goofy',
+  'dagobert_duck',
+  'popeye',
+  'betty_boop',
+  'superman',
+  'snoopy',
+  'pink_panther',
+  'tom_jerry',
+  'flintstones',
 ];
 
 const THEME_OPTIONS: Array<{ value: ThemeId | 'alle'; label: string }> = [
@@ -280,11 +304,27 @@ export const CatalogDrawer: React.FC<CatalogDrawerProps> = ({
   );
   const [hideProgress, setHideProgress] = useState<boolean>(false);
 
+  const characterCounts = useMemo(() => {
+    const counts = new Map<CharacterId, number>();
+    for (const cartoon of cartoons) {
+      const chars = detectCharacters(
+        cartoon.title,
+        cartoon.description,
+        cartoon.studio
+      );
+      for (const id of chars) {
+        counts.set(id, (counts.get(id) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [cartoons]);
+
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
   }, [
     filters.search,
     filters.studio,
+    filters.character,
     filters.theme,
     filters.source,
     filters.favoritesOnly,
@@ -304,12 +344,16 @@ export const CatalogDrawer: React.FC<CatalogDrawerProps> = ({
 
   const activeFilterCount =
     (filters.studio !== 'alle' ? 1 : 0) +
+    (filters.character !== 'alle' ? 1 : 0) +
     (filters.theme !== 'alle' ? 1 : 0) +
     (filters.source !== 'alle' ? 1 : 0) +
     (filters.favoritesOnly ? 1 : 0);
 
   const activeFilterLabels: string[] = [];
   if (filters.studio !== 'alle') activeFilterLabels.push(STUDIO_LABELS[filters.studio]);
+  if (filters.character !== 'alle') {
+    activeFilterLabels.push(CHARACTER_LABELS[filters.character]);
+  }
   if (filters.theme !== 'alle') activeFilterLabels.push(THEME_LABELS[filters.theme]);
   if (filters.source !== 'alle') activeFilterLabels.push(PLATFORM_LABELS[filters.source]);
   if (filters.favoritesOnly) activeFilterLabels.push('Favorieten');
@@ -712,6 +756,7 @@ export const CatalogDrawer: React.FC<CatalogDrawerProps> = ({
                       onFiltersChange({
                         ...filters,
                         studio: 'alle',
+                        character: 'alle',
                         theme: 'alle',
                         source: 'alle',
                         favoritesOnly: false,
@@ -851,6 +896,72 @@ export const CatalogDrawer: React.FC<CatalogDrawerProps> = ({
                     </div>
                   </div>
 
+                  {/* Character Filter: show cartoons featuring one specific character */}
+                  <div className="text-xs">
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="text-[#B7A99C] font-medium">
+                        Karakter (alleen cartoons van dit personage)
+                      </span>
+                      {filters.character !== 'alle' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onFiltersChange({ ...filters, character: 'alle' })
+                          }
+                          className="text-[11px] text-[#E0B44C] hover:underline cursor-pointer"
+                        >
+                          Toon alle karakters
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1 p-1.5 rounded-md bg-[#0B090A] border border-white/10">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onFiltersChange({ ...filters, character: 'alle' })
+                        }
+                        className={`px-2.5 py-1.5 rounded text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                          filters.character === 'alle'
+                            ? 'bg-[#E0B44C] text-[#120E10]'
+                            : 'text-[#D6C9BC] hover:text-[#F5EFE6] hover:bg-white/5'
+                        }`}
+                      >
+                        Alle
+                      </button>
+                      {CHARACTER_ORDER.map((charId) => {
+                        const count = characterCounts.get(charId) ?? 0;
+                        const isSelected = filters.character === charId;
+                        if (count === 0 && !isSelected) return null;
+                        return (
+                          <button
+                            key={charId}
+                            type="button"
+                            onClick={() =>
+                              onFiltersChange({
+                                ...filters,
+                                character: isSelected ? 'alle' : charId,
+                              })
+                            }
+                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                              isSelected
+                                ? 'bg-[#E0B44C] text-[#120E10]'
+                                : 'text-[#D6C9BC] hover:text-[#F5EFE6] hover:bg-white/5'
+                            }`}
+                          >
+                            <span>{CHARACTER_LABELS[charId]}</span>
+                            <span
+                              className={`font-mono-nums text-[10px] ${
+                                isSelected ? 'text-[#120E10]/75' : 'text-[#8E8176]'
+                              }`}
+                            >
+                              {count}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   {/* Mobile Done Button to immediately collapse filters and focus on video cards */}
                   <div className="flex lg:hidden items-center justify-between pt-1">
                     {activeFilterCount > 0 ? (
@@ -860,6 +971,7 @@ export const CatalogDrawer: React.FC<CatalogDrawerProps> = ({
                           onFiltersChange({
                             ...filters,
                             studio: 'alle',
+                            character: 'alle',
                             theme: 'alle',
                             source: 'alle',
                             favoritesOnly: false,
@@ -910,6 +1022,7 @@ export const CatalogDrawer: React.FC<CatalogDrawerProps> = ({
                         onFiltersChange({
                           search: '',
                           studio: 'alle',
+                          character: 'alle',
                           theme: 'alle',
                           source: 'alle',
                           favoritesOnly: false,

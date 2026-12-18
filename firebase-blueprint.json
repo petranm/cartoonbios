@@ -32,7 +32,7 @@
         "studio": {
           "type": "string",
           "description": "Animation studio or classic cartoon series identifier.",
-          "enum": ["warner", "fleischer", "disney", "peanuts", "pink_panther"]
+          "enum": ["warner", "fleischer", "disney", "peanuts", "pink_panther", "tom_jerry", "flintstones"]
         },
         "themes": {
           "type": "array",

@@ -1,18 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Cast,
   Check,
+  Copy,
+  ExternalLink,
   Film,
   Heart,
   ListPlus,
   Loader2,
   Maximize2,
   Minimize2,
+  PictureInPicture2,
   Play,
   RefreshCw,
+  Share2,
   Shuffle,
   SkipForward,
   Square,
   Tv,
+  X,
 } from 'lucide-react';
 import {
   CartoonItem,
@@ -48,6 +54,14 @@ interface NativePlaybackState {
   episodes: ResolvedEpisode[];
   activeEpisodeIndex: number;
   activeVariantIndex: number;
+}
+
+interface CastableVideoElement extends HTMLVideoElement {
+  webkitShowPlaybackTargetPicker?: () => void;
+  webkitCurrentPlaybackTargetIsWireless?: boolean;
+  webkitSupportsPresentationMode?: (mode: string) => boolean;
+  webkitSetPresentationMode?: (mode: string) => void;
+  webkitPresentationMode?: string;
 }
 
 interface VideoPlayerProps {
@@ -306,6 +320,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const [needsTapToPlay, setNeedsTapToPlay] = useState<boolean>(false);
   const [isBuffering, setIsBuffering] = useState<boolean>(false);
   const [isSlowBuffer, setIsSlowBuffer] = useState<boolean>(false);
+  const [isStreamModalOpen, setIsStreamModalOpen] = useState<boolean>(false);
+  const [isRemoteCasting, setIsRemoteCasting] = useState<boolean>(false);
+  const [remoteAvailable, setRemoteAvailable] = useState<boolean>(false);
+  const [streamFeedback, setStreamFeedback] = useState<string | null>(null);
+  const [copiedStream, setCopiedStream] = useState<boolean>(false);
 
   const shouldAutoAdvance = isMarathonMode || Boolean(playlistPosition);
   const autoAdvanceRef = useRef(shouldAutoAdvance);
@@ -739,6 +758,190 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     advanceToFallbackStream();
   };
 
+  // Track AirPlay / Remote Playback availability and live casting connection state
+  useEffect(() => {
+    const videoEl = videoRef.current as CastableVideoElement | null;
+    if (!videoEl || !activePlaybackKey) {
+      setIsRemoteCasting(false);
+      setRemoteAvailable(false);
+      return;
+    }
+
+    let watchId: number | undefined;
+    const remote = videoEl.remote;
+
+    const handleConnect = () => setIsRemoteCasting(true);
+    const handleDisconnect = () => setIsRemoteCasting(false);
+    const handleAirPlayChange = () => {
+      setIsRemoteCasting(Boolean(videoEl.webkitCurrentPlaybackTargetIsWireless));
+    };
+
+    if (remote) {
+      setIsRemoteCasting(remote.state === 'connected');
+      remote.addEventListener?.('connect', handleConnect);
+      remote.addEventListener?.('disconnect', handleDisconnect);
+      if (typeof remote.watchAvailability === 'function') {
+        remote
+          .watchAvailability((available) => {
+            setRemoteAvailable(available);
+          })
+          .then((id) => {
+            watchId = id;
+          })
+          .catch(() => {
+            // Some browsers disable background availability polling but still allow remote.prompt()
+            setRemoteAvailable(true);
+          });
+      }
+    }
+
+    videoEl.addEventListener(
+      'webkitcurrentplaybacktargetiswirelesschanged',
+      handleAirPlayChange
+    );
+
+    return () => {
+      if (remote) {
+        remote.removeEventListener?.('connect', handleConnect);
+        remote.removeEventListener?.('disconnect', handleDisconnect);
+        if (watchId !== undefined && typeof remote.cancelWatchAvailability === 'function') {
+          remote.cancelWatchAvailability(watchId).catch(() => {});
+        }
+      }
+      videoEl.removeEventListener(
+        'webkitcurrentplaybacktargetiswirelesschanged',
+        handleAirPlayChange
+      );
+    };
+  }, [activePlaybackKey]);
+
+  // Close stream sheet when cartoon changes or stops
+  useEffect(() => {
+    setIsStreamModalOpen(false);
+    setStreamFeedback(null);
+    setCopiedStream(false);
+  }, [cartoon?.id]);
+
+  const directStreamUrl =
+    activeSingleStream?.url ||
+    (activeSource ? getFallbackEmbedUrl(activeSource) : '');
+
+  const castableVideo = videoRef.current as CastableVideoElement | null;
+  const supportsAirPlay = Boolean(
+    playback.status === 'ready' &&
+      castableVideo &&
+      typeof castableVideo.webkitShowPlaybackTargetPicker === 'function'
+  );
+  const supportsRemotePlayback = Boolean(
+    playback.status === 'ready' &&
+      castableVideo &&
+      castableVideo.remote &&
+      typeof castableVideo.remote.prompt === 'function'
+  );
+  const supportsPiP = Boolean(
+    playback.status === 'ready' &&
+      castableVideo &&
+      ((typeof document !== 'undefined' &&
+        document.pictureInPictureEnabled &&
+        typeof castableVideo.requestPictureInPicture === 'function') ||
+        (typeof castableVideo.webkitSupportsPresentationMode === 'function' &&
+          castableVideo.webkitSupportsPresentationMode('picture-in-picture')))
+  );
+  const supportsWebShare =
+    typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+
+  const handleTriggerAirPlay = () => {
+    const videoEl = videoRef.current as CastableVideoElement | null;
+    if (!videoEl?.webkitShowPlaybackTargetPicker) return;
+    setStreamFeedback(null);
+    try {
+      videoEl.webkitShowPlaybackTargetPicker();
+    } catch {
+      setStreamFeedback(
+        'AirPlay-kiezer kon niet worden geopend. Controleer of je op hetzelfde wifi-netwerk zit als je Apple TV of AirPlay-tv.'
+      );
+    }
+  };
+
+  const handleTriggerRemoteCast = async () => {
+    const videoEl = videoRef.current as CastableVideoElement | null;
+    if (!videoEl?.remote?.prompt) return;
+    setStreamFeedback(null);
+    try {
+      await videoEl.remote.prompt();
+      setIsStreamModalOpen(false);
+    } catch (err) {
+      const name = err instanceof Error ? err.name : '';
+      if (name === 'NotAllowedError') {
+        return; // User cancelled picker
+      }
+      setStreamFeedback(
+        'Geen Chromecast of draadloze tv op dit wifi-netwerk gevonden. Zorg dat je apparaat op hetzelfde netwerk zit, of kopieer de directe stream-link voor VLC / Smart TV.'
+      );
+    }
+  };
+
+  const handleTogglePiP = async () => {
+    const videoEl = videoRef.current as CastableVideoElement | null;
+    if (!videoEl) return;
+    setStreamFeedback(null);
+    try {
+      if (
+        typeof videoEl.webkitSupportsPresentationMode === 'function' &&
+        videoEl.webkitSupportsPresentationMode('picture-in-picture') &&
+        typeof videoEl.webkitSetPresentationMode === 'function'
+      ) {
+        const nextMode =
+          videoEl.webkitPresentationMode === 'picture-in-picture'
+            ? 'inline'
+            : 'picture-in-picture';
+        videoEl.webkitSetPresentationMode(nextMode);
+        setIsStreamModalOpen(false);
+        return;
+      }
+
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+      } else if (typeof videoEl.requestPictureInPicture === 'function') {
+        await videoEl.requestPictureInPicture();
+      }
+      setIsStreamModalOpen(false);
+    } catch {
+      setStreamFeedback(
+        'Beeld-in-beeld kon niet worden gestart. Start eerst de video en probeer opnieuw.'
+      );
+    }
+  };
+
+  const handleCopyStreamUrl = async () => {
+    if (!directStreamUrl) return;
+    try {
+      await navigator.clipboard.writeText(directStreamUrl);
+      setCopiedStream(true);
+      setStreamFeedback(
+        'Stream-link gekopieerd! Plak deze in VLC, Infuse, Kodi of de browser van je Smart TV.'
+      );
+      window.setTimeout(() => setCopiedStream(false), 2500);
+    } catch {
+      setStreamFeedback(
+        'Kopiëren mislukte. Selecteer en kopieer de stream-link hieronder handmatig.'
+      );
+    }
+  };
+
+  const handleShareStream = async () => {
+    if (!directStreamUrl || !cartoon || !navigator.share) return;
+    try {
+      await navigator.share({
+        title: cartoon.title,
+        text: `Bekijk ${cartoon.title} op Het Klassieke Cartoon Theater`,
+        url: directStreamUrl,
+      });
+    } catch {
+      // User dismissed share sheet
+    }
+  };
+
   const handleNativeVideoEnded = () => {
     if (
       playback.status === 'ready' &&
@@ -867,6 +1070,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             playsInline
             autoPlay={!isIOS}
             preload={isIOS ? 'metadata' : 'auto'}
+            disableRemotePlayback={false}
+            {...{ 'x-webkit-airplay': 'allow' }}
             onLoadedMetadata={() => {
               if (!isIOS) setIsBuffering(false);
             }}
@@ -1113,6 +1318,23 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
               <button
                 type="button"
+                onClick={() => {
+                  setStreamFeedback(null);
+                  setIsStreamModalOpen(true);
+                }}
+                aria-label="Streamen naar tv of scherm"
+                title="Streamen naar tv, Chromecast of AirPlay"
+                className={`inline-flex items-center justify-center p-1.5 rounded-md border backdrop-blur-sm transition-colors cursor-pointer ${
+                  isRemoteCasting
+                    ? 'bg-[#E0B44C] border-[#E0B44C] text-[#120E10]'
+                    : 'bg-black/65 border-white/20 text-[#F5EFE6] hover:bg-black/80'
+                }`}
+              >
+                <Cast className={`h-3.5 w-3.5 ${isRemoteCasting ? '' : 'text-[#E0B44C]'}`} />
+              </button>
+
+              <button
+                type="button"
                 onClick={onOpenCatalog}
                 aria-label="Open programma"
                 title="Programma & afspeellijst"
@@ -1129,32 +1351,53 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       {isTheaterFullscreen && (
         <div className="group fixed top-0 right-0 z-50 p-3 flex items-center gap-2">
           {cartoon && (
-            <button
-              type="button"
-              onClick={onTogglePlaylist}
-              title={
-                isInPlaylist
-                  ? 'Verwijder uit afspeellijst'
-                  : 'Toevoegen aan afspeellijst'
-              }
-              aria-label={
-                isInPlaylist
-                  ? 'Verwijder uit afspeellijst'
-                  : 'Toevoegen aan afspeellijst'
-              }
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-md border text-xs font-medium opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-65 transition-opacity duration-200 cursor-pointer backdrop-blur-sm ${
-                isInPlaylist
-                  ? 'bg-[#E0B44C] border-[#E0B44C] text-[#120E10]'
-                  : 'bg-black/75 border-white/20 text-white/90'
-              }`}
-            >
-              {isInPlaylist ? (
-                <Check className="h-3.5 w-3.5" />
-              ) : (
-                <ListPlus className="h-3.5 w-3.5 text-[#E0B44C]" />
-              )}
-              <span>{isInPlaylist ? 'In afspeellijst' : '+ Afspeellijst'}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setStreamFeedback(null);
+                  setIsStreamModalOpen(true);
+                }}
+                title="Streamen naar tv, Chromecast of AirPlay"
+                aria-label="Streamen naar tv of scherm"
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-md border text-xs font-medium opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-65 transition-opacity duration-200 cursor-pointer backdrop-blur-sm ${
+                  isRemoteCasting
+                    ? 'bg-[#E0B44C] border-[#E0B44C] text-[#120E10]'
+                    : 'bg-black/75 border-white/20 text-white/90'
+                }`}
+              >
+                <Cast className={`h-3.5 w-3.5 ${isRemoteCasting ? '' : 'text-[#E0B44C]'}`} />
+                <span className="hidden sm:inline">
+                  {isRemoteCasting ? 'Wordt gestreamd' : 'Streamen'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={onTogglePlaylist}
+                title={
+                  isInPlaylist
+                    ? 'Verwijder uit afspeellijst'
+                    : 'Toevoegen aan afspeellijst'
+                }
+                aria-label={
+                  isInPlaylist
+                    ? 'Verwijder uit afspeellijst'
+                    : 'Toevoegen aan afspeellijst'
+                }
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-md border text-xs font-medium opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-65 transition-opacity duration-200 cursor-pointer backdrop-blur-sm ${
+                  isInPlaylist
+                    ? 'bg-[#E0B44C] border-[#E0B44C] text-[#120E10]'
+                    : 'bg-black/75 border-white/20 text-white/90'
+                }`}
+              >
+                {isInPlaylist ? (
+                  <Check className="h-3.5 w-3.5" />
+                ) : (
+                  <ListPlus className="h-3.5 w-3.5 text-[#E0B44C]" />
+                )}
+                <span>{isInPlaylist ? 'In afspeellijst' : '+ Afspeellijst'}</span>
+              </button>
+            </>
           )}
           <button
             type="button"
@@ -1349,6 +1592,30 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               </button>
             )}
 
+            {/* Stream / Cast to TV, AirPlay, Chromecast, PiP or External Player */}
+            {cartoon && activeSource && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStreamFeedback(null);
+                  setIsStreamModalOpen(true);
+                }}
+                className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-md border text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  isRemoteCasting
+                    ? 'bg-[#E0B44C]/18 border-[#E0B44C] text-[#E0B44C] hover:bg-[#E0B44C]/25'
+                    : 'bg-[#221A1D] border-[#E0B44C]/25 text-[#F5EFE6] hover:bg-[#2E2327]'
+                }`}
+                title="Stream naar tv, Chromecast, AirPlay of externe speler"
+              >
+                <Cast
+                  className={`h-3.5 w-3.5 ${
+                    isRemoteCasting ? 'text-[#E0B44C]' : 'text-[#E0B44C]'
+                  }`}
+                />
+                <span>{isRemoteCasting ? 'Wordt gestreamd' : 'Streamen'}</span>
+              </button>
+            )}
+
             {/* Fullscreen / Theater Fill Button */}
             <button
               type="button"
@@ -1361,6 +1628,151 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 Levensgroot<span className="hidden sm:inline"> (F)</span>
               </span>
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Stream / Cast Options Modal (AirPlay, Chromecast / Remote Playback, PiP, Direct Stream Link) */}
+      {isStreamModalOpen && cartoon && activeSource && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Streamen naar tv of ander scherm"
+          onClick={() => setIsStreamModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-lg bg-[#161113] border border-[#E0B44C]/30 shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 border-b border-[#E0B44C]/18 bg-[#1B1417] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <Cast className="h-4 w-4 text-[#E0B44C] shrink-0" />
+                <h3 className="font-display text-base font-bold text-[#F5EFE6] truncate">
+                  Streamen naar tv of scherm
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsStreamModalOpen(false)}
+                aria-label="Sluit stream-opties"
+                className="p-1.5 rounded-md text-[#B7A99C] hover:text-[#F5EFE6] hover:bg-white/5 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3">
+              <p className="text-xs text-[#C4B7AA] leading-relaxed">
+                <span className="font-semibold text-[#F5EFE6]">{cartoon.title}</span>
+                {activeEpisode && playback.episodes.length > 1
+                  ? ` — ${activeEpisode.label}`
+                  : ''}
+              </p>
+
+              <div className="space-y-2">
+                {supportsAirPlay && (
+                  <button
+                    type="button"
+                    onClick={handleTriggerAirPlay}
+                    className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-md bg-[#E0B44C] text-[#120E10] text-sm font-semibold hover:bg-[#ebbf5e] transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Cast className="h-4 w-4 shrink-0" />
+                      Stream via AirPlay (Apple TV / Smart TV)
+                    </span>
+                  </button>
+                )}
+
+                {supportsRemotePlayback && (
+                  <button
+                    type="button"
+                    onClick={handleTriggerRemoteCast}
+                    className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-md text-sm font-semibold transition-colors cursor-pointer ${
+                      supportsAirPlay
+                        ? 'bg-[#221A1D] border border-[#E0B44C]/30 text-[#F5EFE6] hover:bg-[#2E2327]'
+                        : 'bg-[#E0B44C] text-[#120E10] hover:bg-[#ebbf5e]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Cast className="h-4 w-4 shrink-0" />
+                      {isRemoteCasting
+                        ? 'Verbonden met extern scherm (wijzig)'
+                        : 'Casten naar tv / Chromecast'}
+                    </span>
+                    {remoteAvailable && !isRemoteCasting && (
+                      <span className="text-[11px] font-medium opacity-80">
+                        Beschikbaar
+                      </span>
+                    )}
+                  </button>
+                )}
+
+                {supportsPiP && (
+                  <button
+                    type="button"
+                    onClick={handleTogglePiP}
+                    className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-md bg-[#221A1D] border border-[#E0B44C]/25 text-xs sm:text-sm font-medium text-[#F5EFE6] hover:bg-[#2E2327] transition-colors cursor-pointer"
+                  >
+                    <PictureInPicture2 className="h-4 w-4 text-[#E0B44C] shrink-0" />
+                    Beeld-in-beeld (zwevend videoscherm)
+                  </button>
+                )}
+
+                {directStreamUrl && (
+                  <div className="pt-1 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleCopyStreamUrl}
+                        className="flex-1 inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-md bg-[#221A1D] border border-[#E0B44C]/25 text-xs sm:text-sm font-medium text-[#F5EFE6] hover:bg-[#2E2327] transition-colors cursor-pointer"
+                      >
+                        {copiedStream ? (
+                          <Check className="h-4 w-4 text-emerald-400 shrink-0" />
+                        ) : (
+                          <Copy className="h-4 w-4 text-[#E0B44C] shrink-0" />
+                        )}
+                        {copiedStream ? 'Stream-link gekopieerd' : 'Kopieer directe stream-link'}
+                      </button>
+
+                      {supportsWebShare && (
+                        <button
+                          type="button"
+                          onClick={handleShareStream}
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-md bg-[#221A1D] border border-[#E0B44C]/25 text-xs sm:text-sm font-medium text-[#F5EFE6] hover:bg-[#2E2327] transition-colors cursor-pointer"
+                          title="Deel stream naar andere app of apparaat"
+                        >
+                          <Share2 className="h-4 w-4 text-[#E0B44C]" />
+                          Deel
+                        </button>
+                      )}
+                    </div>
+
+                    <a
+                      href={directStreamUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-md bg-[#110D0F] border border-white/12 text-xs font-medium text-[#D6C9BC] hover:text-[#F5EFE6] hover:border-[#E0B44C]/40 transition-colors"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5 text-[#E0B44C]" />
+                      Open directe videostream in extern venster / VLC
+                    </a>
+                  </div>
+                )}
+              </div>
+
+              {!supportsAirPlay && !supportsRemotePlayback && (
+                <p className="text-[11px] text-[#A89A8E] leading-relaxed">
+                  Tip: Open deze site in Chrome (Android/desktop) voor direct casten naar Chromecast, of in Safari (iPhone/iPad/Mac) voor AirPlay — of plak de gekopieerde stream-link in VLC of je Smart TV.
+                </p>
+              )}
+
+              {streamFeedback && (
+                <div className="p-3 rounded-md bg-[#0E0B0C] border border-[#E0B44C]/25 text-xs text-[#E0B44C] leading-relaxed">
+                  {streamFeedback}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

@@ -3,7 +3,27 @@ export type StudioId =
   | 'fleischer'
   | 'disney'
   | 'peanuts'
-  | 'pink_panther';
+  | 'pink_panther'
+  | 'tom_jerry'
+  | 'flintstones';
+
+export type CharacterId =
+  | 'bugs_bunny'
+  | 'daffy_duck'
+  | 'porky_pig'
+  | 'road_runner'
+  | 'tweety_sylvester'
+  | 'mickey_mouse'
+  | 'donald_duck'
+  | 'goofy'
+  | 'dagobert_duck'
+  | 'popeye'
+  | 'betty_boop'
+  | 'superman'
+  | 'snoopy'
+  | 'pink_panther'
+  | 'tom_jerry'
+  | 'flintstones';
 
 export type ThemeId =
   | 'kerst'
@@ -77,6 +97,7 @@ export interface SourceProgress {
 export interface FilterState {
   search: string;
   studio: StudioId | 'alle';
+  character: CharacterId | 'alle';
   theme: ThemeId | 'alle';
   source: SourcePlatform | 'alle';
   favoritesOnly: boolean;
@@ -88,6 +109,27 @@ export const STUDIO_LABELS: Record<StudioId, string> = {
   disney: 'Disney',
   peanuts: 'Snoopy / Peanuts',
   pink_panther: 'Pink Panther',
+  tom_jerry: 'Tom & Jerry',
+  flintstones: 'The Flintstones',
+};
+
+export const CHARACTER_LABELS: Record<CharacterId, string> = {
+  bugs_bunny: 'Bugs Bunny',
+  daffy_duck: 'Daffy Duck',
+  porky_pig: 'Porky Pig',
+  road_runner: 'Road Runner & Coyote',
+  tweety_sylvester: 'Tweety & Sylvester',
+  mickey_mouse: 'Mickey Mouse',
+  donald_duck: 'Donald Duck',
+  goofy: 'Goofy',
+  dagobert_duck: 'Dagobert Duck',
+  popeye: 'Popeye',
+  betty_boop: 'Betty Boop',
+  superman: 'Superman',
+  snoopy: 'Snoopy & Charlie Brown',
+  pink_panther: 'Pink Panther',
+  tom_jerry: 'Tom & Jerry',
+  flintstones: 'The Flintstones',
 };
 
 export const THEME_LABELS: Record<ThemeId, string> = {

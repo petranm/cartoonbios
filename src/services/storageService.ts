@@ -27,9 +27,10 @@ import {
   StudioId,
   ThemeId,
 } from '../types/cartoon';
+import { classifyThemes } from './dedupeService';
 
-const CATALOG_SCHEMA_VERSION = 6;
-const LOCAL_CATALOG_KEY = 'klassiek_cartoon_theater_catalog_v6';
+const CATALOG_SCHEMA_VERSION = 7;
+const LOCAL_CATALOG_KEY = 'klassiek_cartoon_theater_catalog_v7';
 const LOCAL_FAVORITES_KEY = 'klassiek_cartoon_theater_favorites_v1';
 const LOCAL_PLAYLIST_KEY = 'klassiek_cartoon_theater_playlist_v1';
 
@@ -43,6 +44,8 @@ const VALID_STUDIOS = new Set<StudioId>([
   'disney',
   'peanuts',
   'pink_panther',
+  'tom_jerry',
+  'flintstones',
 ]);
 const VALID_THEMES = new Set<ThemeId>([
   'kerst',
@@ -278,18 +281,17 @@ export async function loadCatalog(): Promise<CatalogSnapshot> {
         return;
       }
       remoteIds.add(docSnap.id);
+      const studio: StudioId = VALID_STUDIOS.has(data.studio as StudioId)
+        ? (data.studio as StudioId)
+        : 'warner';
+      const description = data.description || '';
       remoteCartoons.push({
         id: data.id,
         normalizedTitle: data.normalizedTitle || data.title.toLowerCase(),
         title: data.title,
-        description: data.description || '',
-        studio: VALID_STUDIOS.has(data.studio as StudioId)
-          ? (data.studio as StudioId)
-          : 'warner',
-        themes:
-          Array.isArray(data.themes) && data.themes.length > 0
-            ? data.themes
-            : ['overig'],
+        description,
+        studio,
+        themes: classifyThemes(data.title, description, studio),
         thumbnailUrl: data.thumbnailUrl || '',
         sources: data.sources,
         addedAt: typeof data.addedAt === 'number' ? data.addedAt : Date.now(),

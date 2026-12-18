@@ -3,8 +3,10 @@ import {
   CartoonSource,
   RawCartoonEntry,
   SourcePlatform,
+  StudioId,
   ThemeId,
 } from '../types/cartoon';
+import { buildNonProtagonistAnimalHaystack } from '../utils/characters';
 
 export const SOURCE_PRIORITY: SourcePlatform[] = [
   'internet_archive',
@@ -45,6 +47,7 @@ const THEME_KEYWORDS: Record<Exclude<ThemeId, 'overig'>, string[]> = {
     'xmas',
     'santa',
     'snow',
+    'snowman',
     'winter',
     'kerst',
     'kerstmis',
@@ -56,14 +59,18 @@ const THEME_KEYWORDS: Record<Exclude<ThemeId, 'overig'>, string[]> = {
     'halloween',
     'pumpkin',
     'ghost',
+    'ghosts',
     'spooky',
     'monster',
+    'monsters',
     'witch',
     'spook',
     'griezel',
     'haunted',
     'skeleton',
     'vampire',
+    'frankenstone',
+    'rockula',
   ],
   zomer: [
     'summer',
@@ -79,9 +86,12 @@ const THEME_KEYWORDS: Record<Exclude<ThemeId, 'overig'>, string[]> = {
   ],
   muziek: [
     'music',
+    'musical',
     'symphony',
     'concert',
+    'concerto',
     'song',
+    'songs',
     'opera',
     'muziek',
     'lied',
@@ -90,30 +100,123 @@ const THEME_KEYWORDS: Record<Exclude<ThemeId, 'overig'>, string[]> = {
     'jazz',
     'orchestra',
     'sing',
+    'piano',
+    'tuba',
   ],
   dieren: [
-    'cat',
-    'dog',
-    'duck',
-    'rabbit',
-    'chase',
     'dieren',
+    'animal',
+    'animals',
+    'zoo',
+    'dierentuin',
+    'boerderij',
+    'safari',
+    'jungle',
+    'cat',
+    'cats',
     'kat',
+    'kitten',
+    'dog',
+    'dogs',
     'hond',
+    'puppy',
+    'duck',
+    'ducks',
     'eend',
+    'rabbit',
+    'rabbits',
     'konijn',
     'bunny',
+    'bunnies',
     'mouse',
+    'mice',
     'muis',
     'wolf',
+    'wolves',
     'bear',
+    'bears',
+    'beer',
     'pig',
+    'pigs',
+    'varken',
     'bird',
+    'birds',
+    'vogel',
     'frog',
-    'snoopy',
-    'beagle',
-    'panther',
-    'aardvark',
+    'frogs',
+    'kikker',
+    'lion',
+    'lions',
+    'leeuw',
+    'tiger',
+    'tigers',
+    'tijger',
+    'elephant',
+    'elephants',
+    'olifant',
+    'monkey',
+    'monkeys',
+    'aap',
+    'gorilla',
+    'gorillas',
+    'horse',
+    'horses',
+    'paard',
+    'pony',
+    'donkey',
+    'cow',
+    'cows',
+    'koe',
+    'sheep',
+    'schaap',
+    'fox',
+    'vos',
+    'owl',
+    'uil',
+    'eagle',
+    'arend',
+    'turtle',
+    'schildpad',
+    'whale',
+    'walvis',
+    'shark',
+    'haai',
+    'fish',
+    'goldfish',
+    'vis',
+    'penguin',
+    'penguins',
+    'chicken',
+    'kip',
+    'rooster',
+    'haan',
+    'bull',
+    'stier',
+    'goat',
+    'geit',
+    'deer',
+    'hert',
+    'squirrel',
+    'eekhoorn',
+    'bee',
+    'bees',
+    'spider',
+    'dragon',
+    'draak',
+    'seal',
+    'hippo',
+    'giraffe',
+    'zebra',
+    'camel',
+    'kangaroo',
+    'panda',
+    'crocodile',
+    'alligator',
+    'snake',
+    'slang',
+    'parrot',
+    'octopus',
+    'dolphin',
   ],
 };
 
@@ -165,16 +268,27 @@ export function normalizeTitle(rawTitle: string): string {
   return cleaned || 'onbekende-cartoon';
 }
 
-export function classifyThemes(title: string, description: string): ThemeId[] {
+export function classifyThemes(
+  title: string,
+  description: string,
+  studio?: StudioId
+): ThemeId[] {
   const haystack = `${title} ${description}`.toLowerCase();
+  const animalHaystack = buildNonProtagonistAnimalHaystack(
+    title,
+    description,
+    studio
+  );
   const matched: ThemeId[] = [];
 
   (Object.keys(THEME_KEYWORDS) as Array<Exclude<ThemeId, 'overig'>>).forEach(
     (theme) => {
+      const targetText = theme === 'dieren' ? animalHaystack : haystack;
+      if (!targetText) return;
       const keywords = THEME_KEYWORDS[theme];
       const hasMatch = keywords.some((kw) => {
-        const regex = new RegExp(`\\b${kw}`, 'i');
-        return regex.test(haystack);
+        const regex = new RegExp(`\\b${kw}\\b`, 'i');
+        return regex.test(targetText);
       });
       if (hasMatch) {
         matched.push(theme);
@@ -236,6 +350,7 @@ export function mergeCartoons(
   for (const item of existing) {
     byNormalized.set(item.normalizedTitle, {
       ...item,
+      themes: classifyThemes(item.title, item.description || '', item.studio),
       sources: sortSourcesByPriority(item.sources),
     });
   }
@@ -247,7 +362,6 @@ export function mergeCartoons(
     if (!cleanTitle) continue;
 
     const norm = normalizeTitle(cleanTitle);
-    const themes = classifyThemes(cleanTitle, raw.description || '');
     const existingItem = byNormalized.get(norm);
 
     if (existingItem) {
@@ -259,18 +373,17 @@ export function mergeCartoons(
         ? existingItem.sources
         : sortSourcesByPriority([...existingItem.sources, raw.source]);
 
-      const mergedThemes = Array.from(
-        new Set(
-          [...existingItem.themes, ...themes].filter(
-            (t, _, arr) => !(t === 'overig' && arr.length > 1)
-          )
-        )
-      ) as ThemeId[];
-
+      const bestTitle = chooseBestTitle(existingItem.title, cleanTitle);
       const bestDescription =
         (raw.description || '').length > (existingItem.description || '').length
           ? decodeHtmlEntities(raw.description).trim()
           : existingItem.description;
+
+      const recomputedThemes = classifyThemes(
+        bestTitle,
+        bestDescription,
+        existingItem.studio
+      );
 
       const bestThumb =
         existingItem.thumbnailUrl ||
@@ -280,19 +393,21 @@ export function mergeCartoons(
 
       byNormalized.set(norm, {
         ...existingItem,
-        title: chooseBestTitle(existingItem.title, cleanTitle),
+        title: bestTitle,
         description: bestDescription,
-        themes: mergedThemes.length > 0 ? mergedThemes : ['overig'],
+        themes: recomputedThemes,
         thumbnailUrl: bestThumb,
         sources: nextSources,
       });
     } else {
+      const cleanDesc = decodeHtmlEntities(raw.description || '').trim();
+      const themes = classifyThemes(cleanTitle, cleanDesc, raw.studio);
       const thumb = raw.thumbnailUrl || raw.source.thumbnailUrl || '';
       byNormalized.set(norm, {
         id: createIdFromNormalized(norm),
         normalizedTitle: norm,
         title: cleanTitle,
-        description: decodeHtmlEntities(raw.description || '').trim(),
+        description: cleanDesc,
         studio: raw.studio,
         themes,
         thumbnailUrl: thumb,

@@ -63,10 +63,20 @@ const PEERTUBE_QUERIES: Array<{
     term: 'Pink Panther Pink Panter cartoon',
     titleMatch: /\b(pink panth?er|roze panter|pantera rosa|panth[eè]re rose|pink phink|depatie)\b/i,
   },
+  {
+    studio: 'tom_jerry',
+    term: 'Tom and Jerry classic cartoon',
+    titleMatch: /\b(tom\s*(and|&|en|y)?\s*jerry|spike\s*(and|&)\s*tyke|tuffy|nibbles)\b/i,
+  },
+  {
+    studio: 'flintstones',
+    term: 'The Flintstones Fred Flintstone Barney Rubble cartoon',
+    titleMatch: /\b(flintstones?|flinstones?|fred flintstone|barney rubble|wilma flintstone|betty rubble|bamm[- ]?bamm)\b/i,
+  },
 ];
 
 const JUNK_PATTERN =
-  /\b(gameplay|playthrough|let'?s play|walkthrough|speedrun|lost in time|minecraft|roblox|multiversus|fandub|reaction|unboxing|trailer|ytp|parody|meme|tiktok|podcast|review|tier list|ranking|disneyland|disney world|apollo|lunar module|speedmaster|omega|saxophone|piano cover|guitar cover|theme song|tv intro|closing to|opening and closing|commercial collection|promotion video|concert|spitting images|peter sellers|steve martin|strikes again|shot in the dark|return of the pink panther|code jam|toddler techno|clubhouse|haze 420|hiphop|panzer)\b/i;
+  /\b(gameplay|playthrough|let'?s play|walkthrough|speedrun|lost in time|minecraft|roblox|multiversus|fandub|reaction|unboxing|trailer|ytp|parody|meme|tiktok|podcast|review|tier list|ranking|disneyland|disney world|apollo|lunar module|speedmaster|omega|saxophone|piano cover|guitar cover|theme song|tv intro|closing to|opening and closing|commercial collection|winston|cigarette|tobacco|promotion video|concert|spitting images|peter sellers|steve martin|strikes again|shot in the dark|return of the pink panther|code jam|toddler techno|clubhouse|haze 420|hiphop|panzer)\b/i;
 
 export async function fetchPeertubeCartoons(): Promise<{
   items: RawCartoonEntry[];

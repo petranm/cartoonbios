@@ -29,11 +29,17 @@ import {
   CartoonItem,
   CartoonSource,
   CatalogSyncStats,
+  CHARACTER_LABELS,
   FilterState,
   RawCartoonEntry,
   SourceProgress,
   STUDIO_LABELS,
 } from './types/cartoon';
+import {
+  cartoonHasCharacter,
+  detectCharacters,
+  normalizeSearchVariant,
+} from './utils/characters';
 
 // Automatic periodic refresh & availability check every 12 hours
 const SYNC_INTERVAL_MS = 12 * 60 * 60 * 1000;
@@ -84,6 +90,7 @@ export default function App() {
   const [filters, setFilters] = useState<FilterState>({
     search: '',
     studio: 'alle',
+    character: 'alle',
     theme: 'alle',
     source: 'alle',
     favoritesOnly: false,
@@ -360,10 +367,17 @@ export default function App() {
   }, []);
 
   const filteredCartoons = useMemo(() => {
-    const query = filters.search.trim().toLowerCase();
+    const rawQuery = filters.search.trim().toLowerCase();
+    const normalizedQuery = normalizeSearchVariant(rawQuery);
 
     return cartoons.filter((item) => {
       if (filters.studio !== 'alle' && item.studio !== filters.studio) {
+        return false;
+      }
+      if (
+        filters.character !== 'alle' &&
+        !cartoonHasCharacter(item, filters.character)
+      ) {
         return false;
       }
       if (filters.theme !== 'alle' && !item.themes.includes(filters.theme)) {
@@ -378,10 +392,21 @@ export default function App() {
       if (filters.favoritesOnly && !favorites.has(item.id)) {
         return false;
       }
-      if (query) {
+      if (rawQuery) {
         const studioName = STUDIO_LABELS[item.studio].toLowerCase();
-        const haystack = `${item.title} ${item.description} ${studioName}`.toLowerCase();
-        if (!haystack.includes(query)) {
+        const characterNames = detectCharacters(
+          item.title,
+          item.description,
+          item.studio
+        )
+          .map((id) => CHARACTER_LABELS[id].toLowerCase())
+          .join(' ');
+        const rawHaystack = `${item.title} ${item.description} ${studioName} ${characterNames}`.toLowerCase();
+        const normalizedHaystack = normalizeSearchVariant(rawHaystack);
+        if (
+          !rawHaystack.includes(rawQuery) &&
+          !normalizedHaystack.includes(normalizedQuery)
+        ) {
           return false;
         }
       }
