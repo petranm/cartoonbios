@@ -266,7 +266,7 @@ export async function loadCatalog(): Promise<CatalogSnapshot> {
     const cartoonsQuery = query(
       collection(db, CARTOONS_COLLECTION),
       where('isPublic', '==', true),
-      limit(2500)
+      limit(3500)
     );
     const querySnap = await getDocs(cartoonsQuery);
     const remoteCartoons: CartoonItem[] = [];
@@ -385,7 +385,7 @@ export async function syncCatalogToFirestore(params: {
         query(
           collection(db, CARTOONS_COLLECTION),
           where('isPublic', '==', true),
-          limit(2500)
+          limit(3500)
         )
       );
       knownFirestoreIds = new Set<string>();
@@ -584,7 +584,7 @@ export async function clearCatalog(canWriteFirestore = false): Promise<void> {
       query(
         collection(db, CARTOONS_COLLECTION),
         where('isPublic', '==', true),
-        limit(2500)
+        limit(3500)
       )
     );
     const ids = snap.docs.map((d) => d.id);

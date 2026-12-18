@@ -33,13 +33,15 @@ interface WikimediaResponse {
 const WIKIMEDIA_QUERIES: Array<{ studio: StudioId; query: string }> = [
   { studio: 'warner', query: '"Looney Tunes" OR "Merrie Melodies" filetype:video' },
   { studio: 'warner', query: '"Bugs Bunny" OR "Daffy Duck" OR "Porky Pig" OR "Private Snafu" filetype:video' },
+  { studio: 'warner', query: '"Road Runner" OR "Wile E. Coyote" filetype:video' },
   { studio: 'fleischer', query: '"Betty Boop" OR "Koko the Clown" filetype:video' },
-  { studio: 'fleischer', query: '"Popeye" OR "Fleischer" filetype:video' },
+  { studio: 'fleischer', query: '"Popeye" OR "Popeye the Sailor" OR "Fleischer" filetype:video' },
   { studio: 'fleischer', query: '"Superman" ("1941" OR "1942" OR "Mechanical Monsters" OR "Mad Scientist" OR "Volcano") filetype:video' },
   { studio: 'disney', query: '"Steamboat Willie" OR "Mickey Mouse" OR "Oswald the Lucky Rabbit" filetype:video' },
-  { studio: 'disney', query: '"Silly Symphonies" OR "Silly Symphony" OR "Donald Duck" OR "Walt Disney" cartoon filetype:video' },
+  { studio: 'disney', query: '"Silly Symphonies" OR "Silly Symphony" OR "Donald Duck" OR "Goofy" OR "Walt Disney" cartoon filetype:video' },
+  { studio: 'disney', query: '"Dagobert Duck" OR "Scrooge McDuck" OR "DuckTales" filetype:video' },
   { studio: 'peanuts', query: '"Snoopy" OR "Charlie Brown" OR "Peanuts" cartoon filetype:video' },
-  { studio: 'pink_panther', query: '"Pink Panther" OR "DePatie-Freleng" cartoon filetype:video' },
+  { studio: 'pink_panther', query: '"Pink Panther" OR "Pink Panter" OR "Roze Panter" OR "DePatie-Freleng" cartoon filetype:video' },
 ];
 
 const JUNK_PATTERN =

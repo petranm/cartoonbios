@@ -33,7 +33,12 @@ const STUDIO_QUERIES: Array<{ studio: StudioId; query: string; rows: number }> =
   {
     studio: 'warner',
     rows: 80,
-    query: `title:("Tweety" OR "Sylvester" OR "Road Runner" OR "Wile E. Coyote" OR "Foghorn Leghorn" OR "Speedy Gonzales" OR "Marvin the Martian" OR "Tasmanian Devil" OR "Pepe Le Pew") AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:(Broadcast OR Commercials OR Longplay)`,
+    query: `title:("Tweety" OR "Sylvester" OR "Foghorn Leghorn" OR "Speedy Gonzales" OR "Marvin the Martian" OR "Tasmanian Devil" OR "Pepe Le Pew") AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:(Broadcast OR Commercials OR Longplay)`,
+  },
+  {
+    studio: 'warner',
+    rows: 80,
+    query: `(title:("Road Runner" OR "Wile E. Coyote" OR "Wile E Coyote") OR subject:("Road Runner" OR "Wile E. Coyote")) AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:(Broadcast OR Commercials OR Longplay)`,
   },
   {
     studio: 'warner',
@@ -44,7 +49,7 @@ const STUDIO_QUERIES: Array<{ studio: StudioId; query: string; rows: number }> =
   {
     studio: 'warner',
     rows: 40,
-    query: `(identifier:("s-01-e-05.-the-booze-hangs-high-bosko-4-hd" OR "merrie-melodies-philip-l-oro-prints" OR "the-looney-tunes-show-season-2-of-2-mkv") OR (title:("Looney Tunes" OR "Merrie Melodies" OR "Bugs Bunny") AND mediatype:texts AND format:("MPEG4" OR "h.264"))) ${RESTRICTED_QUERY_EXCLUSION} NOT title:(Broadcast OR Commercials OR Longplay)`,
+    query: `(identifier:("s-01-e-05.-the-booze-hangs-high-bosko-4-hd" OR "merrie-melodies-philip-l-oro-prints" OR "the-looney-tunes-show-season-2-of-2-mkv") OR (title:("Looney Tunes" OR "Merrie Melodies" OR "Bugs Bunny" OR "Road Runner") AND mediatype:texts AND format:("MPEG4" OR "h.264"))) ${RESTRICTED_QUERY_EXCLUSION} NOT title:(Broadcast OR Commercials OR Longplay)`,
   },
 
   // Fleischer Studios: Betty Boop, Popeye, Superman, Color Classics & co
@@ -55,8 +60,8 @@ const STUDIO_QUERIES: Array<{ studio: StudioId; query: string; rows: number }> =
   },
   {
     studio: 'fleischer',
-    rows: 90,
-    query: `(title:("Popeye" OR "Olive Oyl" OR "Bluto" OR "Wimpy") OR subject:("Popeye")) AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION}`,
+    rows: 100,
+    query: `(title:("Popeye" OR "Popeye the Sailor" OR "Olive Oyl" OR "Bluto" OR "Wimpy") OR subject:("Popeye" OR "Popeye the Sailor")) AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:(Broadcast OR Commercials OR Longplay)`,
   },
   {
     studio: 'fleischer',
@@ -64,21 +69,31 @@ const STUDIO_QUERIES: Array<{ studio: StudioId; query: string; rows: number }> =
     query: `(title:(("Superman" AND ("1941" OR "1942" OR "1943" OR "Fleischer" OR "Mad Scientist" OR "Mechanical Monsters" OR "Billion Dollar" OR "Arctic Giant" OR "Bulleteers" OR "Magnetic Telescope" OR "Electric Earthquake" OR "Volcano" OR "Terror on the Midway" OR "Japoteurs" OR "Showdown" OR "Eleventh Hour" OR "Destruction" OR "Mummy Strikes" OR "Jungle Drums" OR "Underground World" OR "Secret Agent")) OR "Color Classics" OR "Screen Songs" OR "Gullivers Travels" OR "Hoppity Goes to Town" OR "Gabby" OR "Stone Age") OR subject:("Fleischer Studios" OR "Max Fleischer")) AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION}`,
   },
 
-  // Disney: Mickey, Donald, Goofy, Pluto, Chip & Dale, Silly Symphonies
+  // Disney: Mickey Mouse, Donald Duck, Goofy, Dagobert Duck / DuckTales, Walt Disney klassiekers
   {
     studio: 'disney',
-    rows: 90,
-    query: `title:("Mickey Mouse" OR "Minnie Mouse" OR "Steamboat Willie" OR "Oswald the Lucky Rabbit" OR "Alice Comedies") AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:(News OR Longplay OR Broadcast OR Commercials)`,
+    rows: 95,
+    query: `(title:("Mickey Mouse" OR "Minnie Mouse" OR "Steamboat Willie" OR "Oswald the Lucky Rabbit" OR "Alice Comedies") OR subject:("Mickey Mouse")) AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:(News OR Longplay OR Broadcast OR Commercials)`,
+  },
+  {
+    studio: 'disney',
+    rows: 95,
+    query: `(title:("Donald Duck" OR "Daisy Duck" OR "Huey Dewey" OR "Kwik Kwek") OR subject:("Donald Duck")) AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:(News OR Longplay OR Broadcast OR Commercials)`,
+  },
+  {
+    studio: 'disney',
+    rows: 85,
+    query: `(title:("Dagobert Duck" OR "Oom Dagobert" OR "Scrooge McDuck" OR "DuckTales" OR "Duck Tales") OR subject:("Dagobert Duck" OR "Scrooge McDuck" OR "DuckTales")) AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:(News OR Longplay OR Broadcast OR Commercials)`,
   },
   {
     studio: 'disney',
     rows: 90,
-    query: `title:("Donald Duck" OR "Daisy Duck" OR "Scrooge McDuck" OR "Huey Dewey") AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:(News OR Longplay OR Broadcast OR Commercials)`,
+    query: `(title:(("Goofy" AND ("Disney" OR "Cartoon" OR "How to" OR "Goofy's" OR "Shorts" OR "Collection" OR "193" OR "194" OR "195" OR "196" OR "Sports" OR "Glider" OR "Troop")) OR ("Walt Disney" AND ("Cartoon" OR "Cartoons" OR "Shorts" OR "Animated" OR "Classic" OR "Collection" OR "Treasures" OR "Theatrical")) OR "Disney Animated Shorts") OR subject:("Goofy" AND "Disney")) AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:(News OR Longplay OR Broadcast OR Commercials)`,
   },
   {
     studio: 'disney',
     rows: 90,
-    query: `(title:("Silly Symphonies" OR "Silly Symphony" OR "Three Little Pigs" OR "Skeleton Dance" OR "Flowers and Trees" OR "Ferdinand the Bull" OR "Chip n Dale" OR "Chip and Dale" OR ("Goofy" AND ("Disney" OR "193" OR "194" OR "195")) OR ("Pluto" AND "Disney")) OR subject:("Silly Symphonies" OR "Walt Disney")) AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:(News OR Longplay OR Broadcast OR Commercials)`,
+    query: `(title:("Silly Symphonies" OR "Silly Symphony" OR "Three Little Pigs" OR "Skeleton Dance" OR "Flowers and Trees" OR "Ferdinand the Bull" OR "Chip n Dale" OR "Chip and Dale" OR ("Pluto" AND "Disney")) OR subject:("Silly Symphonies" OR "Walt Disney")) AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:(News OR Longplay OR Broadcast OR Commercials)`,
   },
 
   // Snoopy & Peanuts: Charlie Brown specials, Snoopy Show, Woodstock, Linus
@@ -93,21 +108,21 @@ const STUDIO_QUERIES: Array<{ studio: StudioId; query: string; rows: number }> =
     query: `title:("Snoopy" OR "Charlie Brown") AND mediatype:texts AND format:("MPEG4" OR "h.264") ${RESTRICTED_QUERY_EXCLUSION} NOT title:(Apollo OR Speedmaster OR Broadcast OR Commercials OR Longplay)`,
   },
 
-  // The Pink Panther & DePatie-Freleng cartoons (exclusief live-action speelfilms)
+  // The Pink Panther / Pink Panter / Roze Panter & DePatie-Freleng cartoons (exclusief live-action speelfilms)
   {
     studio: 'pink_panther',
-    rows: 85,
-    query: `(title:("Pink Panther" AND ("Cartoon" OR "Cartoons" OR "Show" OR "Pals" OR "Collection" OR "Episodes" OR "Animated" OR "Pink Phink" OR "DePatie" OR "Freleng" OR "Classic" OR "Complete" OR "Volume" OR "Season" OR "Anthology" OR "Shorts" OR "Christmas" OR "Sons" OR "Panther")) OR title:("DePatie-Freleng" OR "Ant and the Aardvark" OR "The Pink Phink") OR subject:("Pink Panther" AND ("cartoon" OR "cartoons" OR "animation" OR "DePatie-Freleng"))) AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:("Strikes Again" OR "Shot in the Dark" OR "Return of the Pink Panther" OR "Revenge of the Pink Panther" OR "Trail of the Pink Panther" OR "Curse of the Pink Panther" OR "Son of the Pink Panther" OR "Peter Sellers" OR "Steve Martin" OR "1963" OR "1975" OR "1976" OR "2006" OR "2009" OR Broadcast OR Commercials OR Longplay)`,
+    rows: 90,
+    query: `(title:(("Pink Panther" AND ("Cartoon" OR "Cartoons" OR "Show" OR "Pals" OR "Collection" OR "Episodes" OR "Animated" OR "Pink Phink" OR "DePatie" OR "Freleng" OR "Classic" OR "Complete" OR "Volume" OR "Season" OR "Anthology" OR "Shorts" OR "Christmas" OR "Sons" OR "Panther")) OR "Pink Panter" OR "Roze Panter" OR "De Roze Panter" OR "DePatie-Freleng" OR "Ant and the Aardvark" OR "The Pink Phink") OR subject:("Pink Panther" AND ("cartoon" OR "cartoons" OR "animation" OR "DePatie-Freleng"))) AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:("Strikes Again" OR "Shot in the Dark" OR "Return of the Pink Panther" OR "Revenge of the Pink Panther" OR "Trail of the Pink Panther" OR "Curse of the Pink Panther" OR "Son of the Pink Panther" OR "Peter Sellers" OR "Steve Martin" OR "1963" OR "1975" OR "1976" OR "2006" OR "2009" OR Panzer OR Broadcast OR Commercials OR Longplay)`,
   },
   {
     studio: 'pink_panther',
     rows: 30,
-    query: `title:("Pink Panther" OR "DePatie-Freleng") AND mediatype:texts AND format:("MPEG4" OR "h.264") ${RESTRICTED_QUERY_EXCLUSION} NOT title:("Strikes Again" OR "Shot in the Dark" OR "Peter Sellers" OR "Steve Martin" OR Broadcast OR Commercials OR Longplay)`,
+    query: `title:("Pink Panther" OR "Pink Panter" OR "Roze Panter" OR "DePatie-Freleng") AND mediatype:texts AND format:("MPEG4" OR "h.264") ${RESTRICTED_QUERY_EXCLUSION} NOT title:("Strikes Again" OR "Shot in the Dark" OR "Peter Sellers" OR "Steve Martin" OR Panzer OR Broadcast OR Commercials OR Longplay)`,
   },
 ];
 
 const JUNK_TITLE_PATTERN =
-  /\b(soundtrack only|audiobook|pdf|morning news|longplay|gamevideoarchive|recorded vhs|vhs tape|vhs opening|commercials only|podcast|apollo 10|lunar module|speedmaster|strikes again|shot in the dark|return of the pink panther|revenge of the pink panther|trail of the pink panther|curse of the pink panther|son of the pink panther|peter sellers|steve martin|saxophone cover|piano cover)\b/i;
+  /\b(soundtrack only|audiobook|pdf|morning news|longplay|gamevideoarchive|recorded vhs|vhs tape|vhs opening|vhs promos|closing to|opening and closing|commercial collection|commercials only|podcast|apollo 10|lunar module|speedmaster|strikes again|shot in the dark|return of the pink panther|revenge of the pink panther|trail of the pink panther|curse of the pink panther|son of the pink panther|peter sellers|steve martin|jet li|kiss of the dragon|barbie and the rockers|walt disney world|dream street|saxophone cover|piano cover|rosaroten panzer|theme song|tv intro|cbs promo|disney 100 promo|promotion video|trailer)\b/i;
 
 const PLAYABLE_VIDEO_FORMAT_PATTERN = /(mp4|h\.264|mpeg4)/i;
 

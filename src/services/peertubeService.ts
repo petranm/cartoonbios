@@ -27,6 +27,11 @@ const PEERTUBE_QUERIES: Array<{
   { studio: 'warner', term: 'Bugs Bunny cartoon' },
   { studio: 'warner', term: 'Daffy Duck Porky Pig cartoon' },
   { studio: 'warner', term: 'Merrie Melodies cartoon' },
+  {
+    studio: 'warner',
+    term: 'Road Runner Wile E Coyote cartoon',
+    titleMatch: /\b(road ?runner|wile e\.? coyote|coyote)\b/i,
+  },
   { studio: 'fleischer', term: 'Betty Boop cartoon' },
   { studio: 'fleischer', term: 'Popeye the Sailor classic cartoon' },
   { studio: 'fleischer', term: 'Superman Fleischer 1941' },
@@ -34,19 +39,34 @@ const PEERTUBE_QUERIES: Array<{
   { studio: 'disney', term: 'Donald Duck classic cartoon' },
   { studio: 'disney', term: 'Silly Symphonies Disney' },
   {
+    studio: 'disney',
+    term: 'Goofy Walt Disney classic cartoon',
+    titleMatch: /\b(goofy|walt disney|pluto|donald duck|mickey mouse)\b/i,
+  },
+  {
+    studio: 'disney',
+    term: 'Walt Disney classic cartoon short',
+    titleMatch: /\b(walt disney|disney|mickey|donald|goofy|pluto|silly symphon)\b/i,
+  },
+  {
+    studio: 'disney',
+    term: 'Dagobert Duck DuckTales Scrooge McDuck',
+    titleMatch: /\b(dagobert|ducktales|duck tales|scrooge mcduck)\b/i,
+  },
+  {
     studio: 'peanuts',
     term: 'Charlie Brown Snoopy cartoon',
     titleMatch: /\b(snoopy|charlie brown|peanuts|woodstock)\b/i,
   },
   {
     studio: 'pink_panther',
-    term: 'Pink Panther cartoon episode',
-    titleMatch: /\b(pink panther|pantera rosa|panth[eè]re rose|pink phink|depatie)\b/i,
+    term: 'Pink Panther Pink Panter cartoon',
+    titleMatch: /\b(pink panth?er|roze panter|pantera rosa|panth[eè]re rose|pink phink|depatie)\b/i,
   },
 ];
 
 const JUNK_PATTERN =
-  /\b(gameplay|playthrough|let'?s play|walkthrough|speedrun|lost in time|minecraft|roblox|multiversus|fandub|reaction|unboxing|trailer|ytp|parody|meme|tiktok|podcast|review|tier list|ranking|disneyland|disney world|apollo|lunar module|speedmaster|omega|saxophone|piano cover|guitar cover|theme song|concert|spitting images|peter sellers|steve martin|strikes again|shot in the dark|return of the pink panther)\b/i;
+  /\b(gameplay|playthrough|let'?s play|walkthrough|speedrun|lost in time|minecraft|roblox|multiversus|fandub|reaction|unboxing|trailer|ytp|parody|meme|tiktok|podcast|review|tier list|ranking|disneyland|disney world|apollo|lunar module|speedmaster|omega|saxophone|piano cover|guitar cover|theme song|tv intro|closing to|opening and closing|commercial collection|promotion video|concert|spitting images|peter sellers|steve martin|strikes again|shot in the dark|return of the pink panther|code jam|toddler techno|clubhouse|haze 420|hiphop|panzer)\b/i;
 
 export async function fetchPeertubeCartoons(): Promise<{
   items: RawCartoonEntry[];
