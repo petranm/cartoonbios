@@ -9,9 +9,11 @@ import {
 import { buildNonProtagonistAnimalHaystack } from '../utils/characters';
 
 export const SOURCE_PRIORITY: SourcePlatform[] = [
+  'supercartoons',
   'internet_archive',
   'wikimedia',
   'peertube',
+  'vimeo',
 ];
 
 const NOISE_PHRASES = [
@@ -419,8 +421,10 @@ export function mergeCartoons(
 
   return Array.from(byNormalized.values()).sort((a, b) => {
     const rank = (item: CartoonItem) => {
-      if (item.sources.some((s) => s.platform === 'internet_archive')) return 2;
-      if (item.sources.some((s) => s.platform === 'wikimedia')) return 1;
+      if (item.sources.some((s) => s.platform === 'supercartoons')) return 4;
+      if (item.sources.some((s) => s.platform === 'internet_archive')) return 3;
+      if (item.sources.some((s) => s.platform === 'wikimedia')) return 2;
+      if (item.sources.some((s) => s.platform === 'peertube')) return 1;
       return 0;
     };
     const rankDiff = rank(b) - rank(a);

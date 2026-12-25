@@ -143,6 +143,18 @@ const STUDIO_QUERIES: Array<{ studio: StudioId; query: string; rows: number }> =
     rows: 30,
     query: `title:("Flintstones" OR "Flinstones" OR "Fred Flintstone" OR "Barney Rubble") AND mediatype:texts AND format:("MPEG4" OR "h.264") ${RESTRICTED_QUERY_EXCLUSION} NOT title:(Winston OR Cigarette OR Commercial OR Commercials OR Broadcast OR Longplay)`,
   },
+
+  // Uit Het Vrije Filmhuis: Internet Archive Classic Animation & Cartoons + Prelinger Archives animatieklassiekers
+  {
+    studio: 'klassiek',
+    rows: 100,
+    query: `collection:(animationandcartoons) AND (title:("Felix the Cat" OR "Woody Woodpecker" OR "Mighty Mouse" OR "Gertie" OR "Casper" OR "Little Lulu" OR "Dover Boys" OR "Heckle and Jeckle" OR "Droopy" OR "Oswald" OR "Krazy Kat" OR "Aesop") OR subject:(cartoon OR "classic cartoons")) AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:(Broadcast OR Commercials OR Longplay OR Gameplay OR Trailer)`,
+  },
+  {
+    studio: 'klassiek',
+    rows: 50,
+    query: `collection:(prelinger) AND (subject:(cartoon OR animation OR "animated cartoon") OR title:(cartoon OR animated OR "Spring Fever" OR "Duck and Cover" OR "Ride for Cinderella" OR "A is for Atom")) AND mediatype:movies ${RESTRICTED_QUERY_EXCLUSION} NOT title:(Broadcast OR Commercials OR Longplay)`,
+  },
 ];
 
 const JUNK_TITLE_PATTERN =

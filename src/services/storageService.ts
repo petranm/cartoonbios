@@ -29,8 +29,8 @@ import {
 } from '../types/cartoon';
 import { classifyThemes } from './dedupeService';
 
-const CATALOG_SCHEMA_VERSION = 7;
-const LOCAL_CATALOG_KEY = 'klassiek_cartoon_theater_catalog_v7';
+const CATALOG_SCHEMA_VERSION = 8;
+const LOCAL_CATALOG_KEY = 'klassiek_cartoon_theater_catalog_v8';
 const LOCAL_FAVORITES_KEY = 'klassiek_cartoon_theater_favorites_v1';
 const LOCAL_PLAYLIST_KEY = 'klassiek_cartoon_theater_playlist_v1';
 
@@ -46,6 +46,7 @@ const VALID_STUDIOS = new Set<StudioId>([
   'pink_panther',
   'tom_jerry',
   'flintstones',
+  'klassiek',
 ]);
 const VALID_THEMES = new Set<ThemeId>([
   'kerst',
@@ -111,7 +112,7 @@ function sanitizeCartoon(item: CartoonItem, fallbackNow: number) {
   const filteredThemes = (item.themes || []).filter((t) => VALID_THEMES.has(t));
   const themes: ThemeId[] =
     filteredThemes.length > 0 ? filteredThemes.slice(0, 6) : ['overig'];
-  const sources = (item.sources || []).slice(0, 3).map(sanitizeSource);
+  const sources = (item.sources || []).slice(0, 5).map(sanitizeSource);
 
   const normalizedTitle = (item.normalizedTitle || item.title || 'cartoon')
     .trim()
@@ -269,7 +270,7 @@ export async function loadCatalog(): Promise<CatalogSnapshot> {
     const cartoonsQuery = query(
       collection(db, CARTOONS_COLLECTION),
       where('isPublic', '==', true),
-      limit(3500)
+      limit(5000)
     );
     const querySnap = await getDocs(cartoonsQuery);
     const remoteCartoons: CartoonItem[] = [];
@@ -302,11 +303,13 @@ export async function loadCatalog(): Promise<CatalogSnapshot> {
       });
     });
 
-    // Sort Archive -> Wikimedia -> PeerTube, then alphabetical
+    // Sort SuperCartoons -> Archive -> Wikimedia -> PeerTube -> Vimeo, then alphabetical
     remoteCartoons.sort((a, b) => {
       const rank = (item: CartoonItem) => {
-        if (item.sources.some((s) => s.platform === 'internet_archive')) return 2;
-        if (item.sources.some((s) => s.platform === 'wikimedia')) return 1;
+        if (item.sources.some((s) => s.platform === 'supercartoons')) return 4;
+        if (item.sources.some((s) => s.platform === 'internet_archive')) return 3;
+        if (item.sources.some((s) => s.platform === 'wikimedia')) return 2;
+        if (item.sources.some((s) => s.platform === 'peertube')) return 1;
         return 0;
       };
       const diff = rank(b) - rank(a);
@@ -387,7 +390,7 @@ export async function syncCatalogToFirestore(params: {
         query(
           collection(db, CARTOONS_COLLECTION),
           where('isPublic', '==', true),
-          limit(3500)
+          limit(5000)
         )
       );
       knownFirestoreIds = new Set<string>();
@@ -586,7 +589,7 @@ export async function clearCatalog(canWriteFirestore = false): Promise<void> {
       query(
         collection(db, CARTOONS_COLLECTION),
         where('isPublic', '==', true),
-        limit(3500)
+        limit(5000)
       )
     );
     const ids = snap.docs.map((d) => d.id);

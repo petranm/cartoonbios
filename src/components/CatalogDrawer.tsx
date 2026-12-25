@@ -72,6 +72,7 @@ const STUDIO_OPTIONS: Array<{ value: StudioId | 'alle'; label: string }> = [
   { value: 'pink_panther', label: 'Pink Panther' },
   { value: 'tom_jerry', label: 'Tom & Jerry' },
   { value: 'flintstones', label: 'The Flintstones' },
+  { value: 'klassiek', label: 'Overige klassiekers' },
 ];
 
 const CHARACTER_ORDER: CharacterId[] = [
@@ -105,9 +106,11 @@ const THEME_OPTIONS: Array<{ value: ThemeId | 'alle'; label: string }> = [
 
 const SOURCE_OPTIONS: Array<{ value: SourcePlatform | 'alle'; label: string }> = [
   { value: 'alle', label: 'Alle' },
+  { value: 'supercartoons', label: 'SuperCartoons' },
   { value: 'internet_archive', label: 'Internet Archive' },
   { value: 'wikimedia', label: 'Wikimedia' },
   { value: 'peertube', label: 'PeerTube' },
+  { value: 'vimeo', label: 'Vimeo' },
 ];
 
 interface CartoonCardProps {
@@ -1004,7 +1007,7 @@ export const CatalogDrawer: React.FC<CatalogDrawerProps> = ({
                       Klassieke cartoons worden geïndexeerd...
                     </p>
                     <p className="text-xs text-[#B7A99C] mt-1">
-                      We doorzoeken Internet Archive, Wikimedia Commons en PeerTube.
+                      We doorzoeken SuperCartoons, Internet Archive, Wikimedia Commons, PeerTube en Vimeo.
                     </p>
                   </div>
                 ) : filteredCartoons.length === 0 ? (

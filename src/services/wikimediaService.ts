@@ -44,6 +44,7 @@ const WIKIMEDIA_QUERIES: Array<{ studio: StudioId; query: string }> = [
   { studio: 'pink_panther', query: '"Pink Panther" OR "Pink Panter" OR "Roze Panter" OR "DePatie-Freleng" cartoon filetype:video' },
   { studio: 'tom_jerry', query: '"Tom and Jerry" OR "Tom & Jerry" filetype:video' },
   { studio: 'flintstones', query: '"Flintstones" OR "Flinstones" OR "Fred Flintstone" OR "Barney Rubble" filetype:video' },
+  { studio: 'klassiek', query: '"Felix the Cat" OR "Gertie the Dinosaur" OR "Woody Woodpecker" OR "Mighty Mouse" OR "The Dover Boys" filetype:video' },
 ];
 
 const JUNK_PATTERN =

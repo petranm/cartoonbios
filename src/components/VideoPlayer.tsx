@@ -288,6 +288,19 @@ function getFallbackEmbedUrl(source: CartoonSource): string {
       return source.embedUrl;
     }
   }
+  if (source.platform === 'vimeo') {
+    try {
+      const url = new URL(source.embedUrl);
+      url.searchParams.set('autoplay', '1');
+      url.searchParams.set('dnt', '1');
+      url.searchParams.set('title', '0');
+      url.searchParams.set('byline', '0');
+      url.searchParams.set('portrait', '0');
+      return url.toString();
+    } catch {
+      return source.embedUrl;
+    }
+  }
   return source.embedUrl;
 }
 
@@ -361,8 +374,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     setIsBuffering(false);
     setIsSlowBuffer(false);
 
-    // 1. Wikimedia Commons: order streams for current browser (QuickTime/MP4 first on Safari/iOS)
-    if (currentSource.platform === 'wikimedia') {
+    // 1. SuperCartoons & Wikimedia Commons: direct HTML5 MP4/media streams
+    if (
+      currentSource.platform === 'supercartoons' ||
+      currentSource.platform === 'wikimedia'
+    ) {
       const streams = orderStreamsForBrowser(currentSource.mediaStreams ?? []);
       if (streams.length > 0) {
         setPlayback({
@@ -380,6 +396,17 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       } else {
         sourceUnavailableRef.current(currentCartoonId, currentSource);
       }
+      return;
+    }
+
+    // 1b. Vimeo: verified embeddable player.vimeo.com iframe
+    if (currentSource.platform === 'vimeo') {
+      setPlayback({
+        status: 'fallback_embed',
+        episodes: [],
+        activeEpisodeIndex: 0,
+        activeVariantIndex: 0,
+      });
       return;
     }
 
@@ -640,7 +667,10 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       return;
     }
 
-    if (activeSource.platform === 'wikimedia') {
+    if (
+      activeSource.platform === 'wikimedia' ||
+      activeSource.platform === 'supercartoons'
+    ) {
       sourceUnavailableRef.current(cartoon.id, activeSource);
       return;
     }

@@ -5,7 +5,8 @@ export type StudioId =
   | 'peanuts'
   | 'pink_panther'
   | 'tom_jerry'
-  | 'flintstones';
+  | 'flintstones'
+  | 'klassiek';
 
 export type CharacterId =
   | 'bugs_bunny'
@@ -33,7 +34,12 @@ export type ThemeId =
   | 'dieren'
   | 'overig';
 
-export type SourcePlatform = 'internet_archive' | 'wikimedia' | 'peertube';
+export type SourcePlatform =
+  | 'supercartoons'
+  | 'internet_archive'
+  | 'wikimedia'
+  | 'peertube'
+  | 'vimeo';
 
 export interface MediaStreamOption {
   url: string;
@@ -111,6 +117,7 @@ export const STUDIO_LABELS: Record<StudioId, string> = {
   pink_panther: 'Pink Panther',
   tom_jerry: 'Tom & Jerry',
   flintstones: 'The Flintstones',
+  klassiek: 'Overige klassiekers',
 };
 
 export const CHARACTER_LABELS: Record<CharacterId, string> = {
@@ -142,7 +149,9 @@ export const THEME_LABELS: Record<ThemeId, string> = {
 };
 
 export const PLATFORM_LABELS: Record<SourcePlatform, string> = {
+  supercartoons: 'SuperCartoons',
   internet_archive: 'Internet Archive',
   wikimedia: 'Wikimedia',
   peertube: 'PeerTube',
+  vimeo: 'Vimeo',
 };

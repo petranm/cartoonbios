@@ -10,9 +10,11 @@ import {
   signInCuratorWithGoogle,
   signOutCurator,
 } from './firebase';
+import { fetchSupercartoonsCartoons } from './services/supercartoonsService';
 import { fetchArchiveCartoons } from './services/archiveService';
 import { fetchWikimediaCartoons } from './services/wikimediaService';
 import { fetchPeertubeCartoons } from './services/peertubeService';
+import { fetchVimeoCartoons } from './services/vimeoService';
 import { verifyAndPruneExistingCartoons } from './services/verifyService';
 import { getPreferredSource, mergeCartoons } from './services/dedupeService';
 import {
@@ -46,9 +48,11 @@ const SYNC_INTERVAL_MS = 12 * 60 * 60 * 1000;
 const SCHEDULE_CHECK_MS = 30 * 60 * 1000;
 
 const INITIAL_PROGRESS: SourceProgress[] = [
+  { platform: 'supercartoons', label: 'SuperCartoons', status: 'idle', count: 0 },
   { platform: 'internet_archive', label: 'Internet Archive', status: 'idle', count: 0 },
   { platform: 'wikimedia', label: 'Wikimedia', status: 'idle', count: 0 },
   { platform: 'peertube', label: 'PeerTube', status: 'idle', count: 0 },
+  { platform: 'vimeo', label: 'Vimeo', status: 'idle', count: 0 },
 ];
 
 export default function App() {
@@ -150,12 +154,38 @@ export default function App() {
       setSyncFeedback(null);
 
       setSourceProgress([
+        { platform: 'supercartoons', label: 'SuperCartoons', status: 'loading', count: 0 },
         { platform: 'internet_archive', label: 'Internet Archive', status: 'loading', count: 0 },
         { platform: 'wikimedia', label: 'Wikimedia', status: 'loading', count: 0 },
         { platform: 'peertube', label: 'PeerTube', status: 'loading', count: 0 },
+        { platform: 'vimeo', label: 'Vimeo', status: 'loading', count: 0 },
       ]);
 
       const collected: RawCartoonEntry[] = [];
+
+      const supercartoonsTask = fetchSupercartoonsCartoons()
+        .then((res) => {
+          collected.push(...res.items);
+          if (res.items.length === 0 && res.errors.length > 0) {
+            updateProgressItem('supercartoons', {
+              status: 'error',
+              count: 0,
+              message: 'Onbereikbaar',
+            });
+          } else {
+            updateProgressItem('supercartoons', {
+              status: 'done',
+              count: res.items.length,
+            });
+          }
+        })
+        .catch(() => {
+          updateProgressItem('supercartoons', {
+            status: 'error',
+            count: 0,
+            message: 'Verbindingsfout',
+          });
+        });
 
       const archiveTask = fetchArchiveCartoons()
         .then((res) => {
@@ -229,7 +259,37 @@ export default function App() {
           });
         });
 
-      await Promise.all([archiveTask, wikimediaTask, peertubeTask]);
+      const vimeoTask = fetchVimeoCartoons()
+        .then((res) => {
+          collected.push(...res.items);
+          if (res.items.length === 0 && res.errors.length > 0) {
+            updateProgressItem('vimeo', {
+              status: 'error',
+              count: 0,
+              message: 'Onbereikbaar',
+            });
+          } else {
+            updateProgressItem('vimeo', {
+              status: 'done',
+              count: res.items.length,
+            });
+          }
+        })
+        .catch(() => {
+          updateProgressItem('vimeo', {
+            status: 'error',
+            count: 0,
+            message: 'Verbindingsfout',
+          });
+        });
+
+      await Promise.all([
+        supercartoonsTask,
+        archiveTask,
+        wikimediaTask,
+        peertubeTask,
+        vimeoTask,
+      ]);
 
       // Verify existing cartoons against live sources and prune removed/restricted ones
       const previousList = baseCartoons ?? cartoonsRef.current;

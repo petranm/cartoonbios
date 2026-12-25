@@ -273,6 +273,44 @@ async function verifyPeertubeSources(
 }
 
 /**
+ * Verify a rolling batch of existing Vimeo sources against Vimeo's public oEmbed API.
+ */
+async function verifyVimeoSources(
+  videoIds: string[]
+): Promise<{ deadIds: Set<string>; checkedCount: number }> {
+  const deadIds = new Set<string>();
+  let checkedCount = 0;
+
+  if (videoIds.length === 0) return { deadIds, checkedCount };
+
+  const toCheck = videoIds.slice(0, 20);
+  const batches = chunkArray(toCheck, 5);
+
+  for (const batch of batches) {
+    await Promise.all(
+      batch.map(async (videoId) => {
+        try {
+          const res = await fetch(
+            `https://vimeo.com/api/oembed.json?url=${encodeURIComponent(
+              `https://vimeo.com/${videoId}`
+            )}`,
+            { signal: AbortSignal.timeout(4500) }
+          );
+          checkedCount += 1;
+          if (res.status === 404 || res.status === 403 || res.status === 401) {
+            deadIds.add(videoId);
+          }
+        } catch {
+          // Transient timeout — keep conservatively
+        }
+      })
+    );
+  }
+
+  return { deadIds, checkedCount };
+}
+
+/**
  * Verifies all existing catalog items that were not just returned in the fresh crawl,
  * prunes unavailable/restricted sources, and removes cartoons with zero remaining sources.
  */
@@ -298,8 +336,9 @@ export async function verifyAndPruneExistingCartoons(
   const archiveToCheck = new Set<string>();
   const wikimediaToCheck = new Set<string>();
   const peertubeToCheck = new Map<string, { videoId: string; embedUrl: string }>();
+  const vimeoToCheck = new Set<string>();
 
-  // Prioritize items with the oldest lastVerifiedAt for rolling PeerTube checks
+  // Prioritize items with the oldest lastVerifiedAt for rolling PeerTube / Vimeo checks
   const sortedByStaleness = [...existingCartoons].sort(
     (a, b) => (a.lastVerifiedAt ?? 0) - (b.lastVerifiedAt ?? 0)
   );
@@ -318,14 +357,17 @@ export async function verifyAndPruneExistingCartoons(
           videoId: src.videoId,
           embedUrl: src.embedUrl,
         });
+      } else if (src.platform === 'vimeo') {
+        vimeoToCheck.add(src.videoId);
       }
     }
   }
 
-  const [archiveRes, wikimediaRes, peertubeRes] = await Promise.all([
+  const [archiveRes, wikimediaRes, peertubeRes, vimeoRes] = await Promise.all([
     verifyArchiveSources(Array.from(archiveToCheck)),
     verifyWikimediaSources(Array.from(wikimediaToCheck)),
     verifyPeertubeSources(Array.from(peertubeToCheck.values())),
+    verifyVimeoSources(Array.from(vimeoToCheck)),
   ]);
 
   const now = Date.now();
@@ -347,6 +389,10 @@ export async function verifyAndPruneExistingCartoons(
         return false;
       }
       if (src.platform === 'peertube' && peertubeRes.deadIds.has(src.videoId)) {
+        prunedSourcesCount += 1;
+        return false;
+      }
+      if (src.platform === 'vimeo' && vimeoRes.deadIds.has(src.videoId)) {
         prunedSourcesCount += 1;
         return false;
       }
@@ -374,7 +420,8 @@ export async function verifyAndPruneExistingCartoons(
     freshVerifiedCount +
       archiveRes.checkedCount +
       wikimediaRes.checkedCount +
-      peertubeRes.checkedCount
+      peertubeRes.checkedCount +
+      vimeoRes.checkedCount
   );
 
   return {

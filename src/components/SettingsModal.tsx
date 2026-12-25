@@ -272,21 +272,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <div className="rounded-md bg-[#0E0B0C] border border-white/10 p-3.5 space-y-2 text-xs">
               <div className="flex items-start justify-between gap-4">
+                <span className="font-medium text-[#F5EFE6]">SuperCartoons</span>
+                <span className="text-[#B7A99C] text-right">
+                  Directe MP4-klassiekers (Disney, Looney Tunes, Tom &amp; Jerry, Pink Panther, Popeye)
+                </span>
+              </div>
+              <div className="flex items-start justify-between gap-4 pt-2 border-t border-white/8">
                 <span className="font-medium text-[#F5EFE6]">Internet Archive</span>
                 <span className="text-[#B7A99C] text-right">
-                  Directe HTML5 MP4-streams uit het publieke filmarchief
+                  Classic Animation &amp; Cartoons, Prelinger Archives en publieke filmarchieven
                 </span>
               </div>
               <div className="flex items-start justify-between gap-4 pt-2 border-t border-white/8">
                 <span className="font-medium text-[#F5EFE6]">Wikimedia Commons</span>
                 <span className="text-[#B7A99C] text-right">
-                  Publiek domein klassiekers (o.a. Steamboat Willie, Betty Boop, Superman)
+                  Publiek domein klassiekers (o.a. Steamboat Willie, Betty Boop, Felix the Cat, Superman)
                 </span>
               </div>
               <div className="flex items-start justify-between gap-4 pt-2 border-t border-white/8">
                 <span className="font-medium text-[#F5EFE6]">PeerTube</span>
                 <span className="text-[#B7A99C] text-right">
                   Open Fediverse-videonetwerk via SepiaSearch, zonder login of sleutels
+                </span>
+              </div>
+              <div className="flex items-start justify-between gap-4 pt-2 border-t border-white/8">
+                <span className="font-medium text-[#F5EFE6]">Vimeo</span>
+                <span className="text-[#B7A99C] text-right">
+                  Gecureerde korte animatiefilms uit Vimeo Animation &amp; Staff Picks
                 </span>
               </div>
             </div>

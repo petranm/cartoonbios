@@ -85,7 +85,7 @@ service cloud.firestore {
         && data.description is string
         && data.description.size() <= 500
         && data.studio is string
-        && data.studio in ['warner', 'fleischer', 'disney', 'peanuts', 'pink_panther', 'tom_jerry', 'flintstones']
+        && data.studio in ['warner', 'fleischer', 'disney', 'peanuts', 'pink_panther', 'tom_jerry', 'flintstones', 'klassiek']
         && data.themes is list
         && data.themes.size() >= 1
         && data.themes.size() <= 6
@@ -95,7 +95,7 @@ service cloud.firestore {
         && data.thumbnailUrl.size() <= 800
         && data.sources is list
         && data.sources.size() >= 1
-        && data.sources.size() <= 3
+        && data.sources.size() <= 5
         && data.sources[0] is map
         && data.isPublic is bool
         && data.isPublic == true
